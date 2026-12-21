@@ -1,0 +1,89 @@
+import { createDefaultDeskStore } from '../data/presets';
+import type { DeskStore } from '../types';
+
+const STORAGE_KEY = 'mydesk_eink_store_v1';
+
+export function loadDeskStore(): DeskStore {
+  if (typeof window === 'undefined') return createDefaultDeskStore();
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return createDefaultDeskStore();
+    const parsed = JSON.parse(raw) as Partial<DeskStore>;
+    const defaults = createDefaultDeskStore();
+    if (!parsed || typeof parsed !== 'object') return defaults;
+
+    return {
+      version: 1,
+      settings: {
+        ...defaults.settings,
+        ...(parsed.settings ?? {}),
+        showAppsOnHome: {
+          ...defaults.settings.showAppsOnHome,
+          ...(parsed.settings?.showAppsOnHome ?? {}),
+        },
+        voice: {
+          ...defaults.settings.voice,
+          ...(parsed.settings?.voice ?? {}),
+        },
+      },
+      events: Array.isArray(parsed.events) ? parsed.events : defaults.events,
+      notes: Array.isArray(parsed.notes) ? parsed.notes : defaults.notes,
+      deals: Array.isArray(parsed.deals) ? parsed.deals : defaults.deals,
+      weatherCache: parsed.weatherCache ?? null,
+    };
+  } catch {
+    return createDefaultDeskStore();
+  }
+}
+
+export function saveDeskStore(store: DeskStore): void {
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export function exportDeskBackup(store: DeskStore): void {
+  const blob = new Blob([JSON.stringify(store, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `arooj-aamir-home-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+export function parseImportedBackup(raw: string): DeskStore | null {
+  try {
+    const parsed = JSON.parse(raw) as Partial<DeskStore>;
+    if (!parsed || typeof parsed !== 'object') return null;
+    if (!parsed.settings && !Array.isArray(parsed.notes) && !Array.isArray(parsed.events)) {
+      return null;
+    }
+    const defaults = createDefaultDeskStore();
+    return {
+      version: 1,
+      settings: {
+        ...defaults.settings,
+        ...(parsed.settings ?? {}),
+        showAppsOnHome: {
+          ...defaults.settings.showAppsOnHome,
+          ...(parsed.settings?.showAppsOnHome ?? {}),
+        },
+        voice: {
+          ...defaults.settings.voice,
+          ...(parsed.settings?.voice ?? {}),
+        },
+      },
+      events: Array.isArray(parsed.events) ? parsed.events : defaults.events,
+      notes: Array.isArray(parsed.notes) ? parsed.notes : defaults.notes,
+      deals: Array.isArray(parsed.deals) ? parsed.deals : defaults.deals,
+      weatherCache: parsed.weatherCache ?? null,
+    };
+  } catch {
+    return null;
+  }
+}

@@ -1,0 +1,187 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-display: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-sans: "DM Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+:root {
+  --ink-canvas: #e9e4d7;
+  --ink-paper: #f7f4ec;
+  --ink-surface: #efebe0;
+  --ink-text: #181614;
+  --ink-muted: #5a534a;
+  --ink-border: #1d1a17;
+  --ink-hairline: #c9c1b0;
+  --ink-bar-bg: #181614;
+  --ink-bar-text: #f7f4ec;
+  --ink-invert-bg: #181614;
+  --ink-invert-text: #f7f4ec;
+}
+
+.dark {
+  --ink-canvas: #100f0e;
+  --ink-paper: #191816;
+  --ink-surface: #23211d;
+  --ink-text: #f0ebe0;
+  --ink-muted: #a69e90;
+  --ink-border: #e5dfd1;
+  --ink-hairline: #3e3a33;
+  --ink-bar-bg: #ece7db;
+  --ink-bar-text: #151412;
+  --ink-invert-bg: #ece7db;
+  --ink-invert-text: #151412;
+}
+
+@layer base {
+  html, body {
+    font-family: var(--font-sans);
+    background-color: var(--ink-canvas);
+    color: var(--ink-text);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* E-Ink Window Frame styling matching authentic e-paper companion UI */
+.ink-window {
+  background-color: var(--ink-paper);
+  border: 2px solid var(--ink-border);
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+.ink-titlebar {
+  background-color: var(--ink-bar-bg);
+  color: var(--ink-bar-text);
+}
+
+.ink-tile {
+  background-color: var(--ink-paper);
+  border: 1.5px solid var(--ink-border);
+  border-radius: 12px;
+  color: var(--ink-text);
+  transition: background-color 120ms ease, color 120ms ease, transform 120ms ease;
+}
+
+.ink-tile:hover {
+  background-color: var(--ink-surface);
+}
+
+.ink-tile:active {
+  transform: scale(0.98);
+}
+
+.ink-btn {
+  background-color: var(--ink-paper);
+  border: 1.5px solid var(--ink-border);
+  border-radius: 8px;
+  color: var(--ink-text);
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.ink-btn:hover {
+  background-color: var(--ink-surface);
+}
+
+.ink-btn-primary {
+  background-color: var(--ink-invert-bg);
+  border: 1.5px solid var(--ink-border);
+  border-radius: 8px;
+  color: var(--ink-invert-text);
+  transition: opacity 120ms ease;
+}
+
+.ink-btn-primary:hover {
+  opacity: 0.9;
+}
+
+.ink-input {
+  background-color: var(--ink-paper);
+  border: 1.5px solid var(--ink-border);
+  border-radius: 8px;
+  color: var(--ink-text);
+}
+
+.ink-panel {
+  background-color: var(--ink-surface);
+  border: 1.5px solid var(--ink-hairline);
+  border-radius: 10px;
+}
+
+/* E-Ink Simulation Mode: crisp monochrome contrast & zero transition blur */
+html.eink-sim {
+  filter: grayscale(100%) contrast(1.06);
+}
+
+html.eink-sim *, html.eink-sim *::before, html.eink-sim *::after {
+  transition-duration: 0.01ms !important;
+  animation-duration: 0.01ms !important;
+}
+
+/* Android TV Box Mode: enlarged legibility and prominent focus outlines */
+html.tv-mode {
+  font-size: 18px;
+}
+
+html.tv-mode :focus-visible {
+  outline: 3px solid var(--ink-border);
+  outline-offset: 3px;
+}
+
+:focus-visible {
+  outline: 2px solid var(--ink-border);
+  outline-offset: 2px;
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.text-balance {
+  text-wrap: balance;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Multilingual RTL typography (Urdu Nastaliq & Arabic Sans) */
+html[lang="ur"] body {
+  font-family: "Noto Nastaliq Urdu", "Noto Sans Arabic", var(--font-sans);
+  line-height: 1.9;
+}
+
+html[lang="ur"] h1,
+html[lang="ur"] h2,
+html[lang="ur"] h3,
+html[lang="ur"] h4,
+html[lang="ur"] .font-display {
+  font-family: "Noto Nastaliq Urdu", "Noto Sans Arabic", var(--font-display);
+  line-height: 1.85;
+}
+
+html[lang="ar"] body {
+  font-family: "Noto Sans Arabic", var(--font-sans);
+}
+
+html[lang="ar"] h1,
+html[lang="ar"] h2,
+html[lang="ar"] h3,
+html[lang="ar"] h4,
+html[lang="ar"] .font-display {
+  font-family: "Noto Sans Arabic", var(--font-display);
+}

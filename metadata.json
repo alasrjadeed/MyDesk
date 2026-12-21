@@ -1,0 +1,6 @@
+{
+  "name": "MyDesk",
+  "description": "A local-first personal command desk and startpage built for PC, tablet, and Android TV box with offline support, bookmarks, tasks, notes, and focus timer.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
