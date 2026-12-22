@@ -1,0 +1,24 @@
+<resources>
+    <color name="ink_canvas">#e9e4d7</color>
+    <color name="ink_paper">#f7f4ec</color>
+    <color name="ink_surface">#efebe0</color>
+    <color name="ink_text">#181614</color>
+    <color name="ink_muted">#5a534a</color>
+    <color name="ink_border">#1d1a17</color>
+    <color name="ink_bar_bg">#181614</color>
+    <color name="ink_bar_text">#f7f4ec</color>
+    <color name="ink_invert_bg">#181614</color>
+    <color name="ink_invert_text">#f7f4ec</color>
+    <color name="dark_canvas">#100f0e</color>
+    <color name="dark_paper">#191816</color>
+    <color name="dark_surface">#23211d</color>
+    <color name="dark_text">#f0ebe0</color>
+    <color name="dark_muted">#a69e90</color>
+    <color name="dark_border">#e5dfd1</color>
+    <color name="dark_bar_bg">#ece7db</color>
+    <color name="dark_bar_text">#151412</color>
+    <color name="accent">#c0392b</color>
+    <color name="white">#FFFFFF</color>
+    <color name="black">#000000</color>
+    <color name="transparent">#00000000</color>
+</resources>

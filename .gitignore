@@ -9,3 +9,9 @@ coverage/
 !.env.example
 .aistudio/
 .gmp_cache/
+
+# local/editor
+.vscode/
+
+# duplicate root design exports (kept in public/)
+/My desk*.png

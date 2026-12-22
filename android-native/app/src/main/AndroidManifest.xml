@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+    <application
+        android:allowBackup="true"
+        android:hardwareAccelerated="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.MyDeskNative">
+
+        <activity
+            android:name=".MainActivity"
+            android:label="@string/app_name"
+            android:screenOrientation="userLandscape"
+            android:configChanges="orientation|screenSize|uiMode|smallestScreenSize|screenLayout"
+            android:exported="true"
+            android:launchMode="singleTask">
+
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <activity
+            android:name=".ClockActivity"
+            android:label="@string/title_clock"
+            android:screenOrientation="userLandscape"
+            android:configChanges="orientation|screenSize|uiMode|smallestScreenSize|screenLayout"
+            android:exported="false" />
+
+        <activity
+            android:name=".CalendarActivity"
+            android:label="@string/title_calendar"
+            android:screenOrientation="userLandscape"
+            android:configChanges="orientation|screenSize|uiMode|smallestScreenSize|screenLayout"
+            android:exported="false" />
+
+        <activity
+            android:name=".PrayerTimesActivity"
+            android:label="@string/title_prayer_times"
+            android:screenOrientation="userLandscape"
+            android:configChanges="orientation|screenSize|uiMode|smallestScreenSize|screenLayout"
+            android:exported="false" />
+
+        <activity
+            android:name=".WeatherActivity"
+            android:label="@string/title_weather"
+            android:screenOrientation="userLandscape"
+            android:configChanges="orientation|screenSize|uiMode|smallestScreenSize|screenLayout"
+            android:exported="false" />
+
+        <activity
+            android:name=".NotesActivity"
+            android:label="@string/title_notes"
+            android:screenOrientation="userLandscape"
+            android:configChanges="orientation|screenSize|uiMode|smallestScreenSize|screenLayout"
+            android:exported="false" />
+
+        <activity
+            android:name=".SettingsActivity"
+            android:label="@string/title_settings"
+            android:screenOrientation="userLandscape"
+            android:configChanges="orientation|screenSize|uiMode|smallestScreenSize|screenLayout"
+            android:exported="false" />
+
+    </application>
+
+</manifest>

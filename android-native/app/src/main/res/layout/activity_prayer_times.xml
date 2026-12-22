@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/ink_canvas"
+    android:padding="@dimen/tv_margin">
+
+    <TextView
+        android:id="@+id/tvHeader"
+        android:layout_width="match_parent"
+        android:layout_height="@dimen/tv_header_height"
+        android:gravity="center_vertical|start"
+        android:text="@string/title_prayer_times"
+        android:textColor="@color/ink_bar_bg"
+        android:textSize="32sp"
+        android:textStyle="bold"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintStart_toStartOf="parent" />
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        app:layout_constraintTop_toBottomOf="@id/tvHeader"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="@dimen/tv_padding">
+
+            <TextView
+                android:id="@+id/tvLocation"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Location: \u2014"
+                android:textColor="@color/ink_text"
+                android:textSize="@dimen/tv_text_size_medium"
+                android:layout_marginBottom="24dp" />
+
+            <TextView
+                android:id="@+id/tvNextPrayer"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Next Prayer: \u2014"
+                android:textColor="@color/ink_text"
+                android:textSize="@dimen/tv_text_size_large"
+                android:textStyle="bold"
+                android:layout_marginBottom="24dp" />
+
+            <LinearLayout
+                android:id="@+id/prayerTimesContainer"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+
+        </LinearLayout>
+    </ScrollView>
+
+    <Button
+        android:id="@+id/btnBack"
+        android:layout_width="wrap_content"
+        android:layout_height="@dimen/tv_button_min_height"
+        android:text="@string/action_back"
+        android:textSize="@dimen/tv_text_size_large"
+        android:backgroundTint="@color/ink_bar_bg"
+        android:textColor="@color/ink_bar_text"
+        android:focusable="true"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        android:layout_marginBottom="24dp" />
+
+</androidx.constraintlayout.widget.ConstraintLayout>

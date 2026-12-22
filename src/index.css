@@ -128,19 +128,121 @@ html.eink-sim *, html.eink-sim *::before, html.eink-sim *::after {
   animation-duration: 0.01ms !important;
 }
 
-/* Android TV Box Mode: enlarged legibility and prominent focus outlines */
+/* Android TV Box Mode: enlarged legibility and prominent focus outlines for 45-inch screens */
 html.tv-mode {
-  font-size: 18px;
+  font-size: 20px;
+}
+
+html.tv-mode body {
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
 }
 
 html.tv-mode :focus-visible {
-  outline: 3px solid var(--ink-border);
-  outline-offset: 3px;
+  outline: 4px solid var(--ink-border);
+  outline-offset: 4px;
+  box-shadow: 0 0 0 2px var(--ink-text);
 }
 
 :focus-visible {
   outline: 2px solid var(--ink-border);
   outline-offset: 2px;
+}
+
+/* TV remote focus indicator */
+[data-tv-focusable="true"] {
+  transition: outline 0.1s ease, transform 0.1s ease;
+}
+
+[data-tv-focusable="true"]:focus-visible {
+  outline: 5px solid var(--ink-border);
+  outline-offset: 5px;
+  transform: scale(1.02);
+  z-index: 10;
+}
+
+/* TV-specific layout: larger containers for 45-inch screens */
+html.tv-mode .ink-window {
+  max-width: none !important;
+  width: 92vw !important;
+  max-width: 1800px !important;
+  margin: 0 auto;
+  padding: 24px;
+}
+
+html.tv-mode .ink-titlebar {
+  min-height: 72px;
+  gap: 8px;
+  padding: 0 20px;
+  font-size: 1.25rem;
+}
+
+html.tv-mode .ink-titlebar button {
+  min-width: 64px;
+  min-height: 64px;
+  padding: 16px;
+  font-size: 1.1rem;
+}
+
+html.tv-mode .ink-titlebar [data-tv-focusable="true"] {
+  min-width: 72px;
+  min-height: 72px;
+}
+
+html.tv-mode main {
+  padding: 24px 0;
+  overflow-y: auto;
+  max-height: 85vh;
+}
+
+html.tv-mode .font-display {
+  font-size: 1.25rem;
+}
+
+html.tv-mode h1, html.tv-mode h2, html.tv-mode h3 {
+  font-size: 1.5rem;
+}
+
+html.tv-mode p, html.tv-mode span, html.tv-mode div {
+  font-size: 1.1rem;
+}
+
+html.tv-mode .ink-tile {
+  min-height: 120px;
+  padding: 20px;
+  font-size: 1.15rem;
+}
+
+html.tv-mode .ink-btn, html.tv-mode .ink-btn-primary {
+  min-width: 160px;
+  min-height: 60px;
+  padding: 16px 24px;
+  font-size: 1.1rem;
+}
+
+html.tv-mode .ink-input {
+  min-height: 56px;
+  padding: 16px;
+  font-size: 1.1rem;
+}
+
+/* Ensure home screen tiles are large and remote-friendly on TV */
+html.tv-mode .HomeScreen {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 24px;
+  padding: 24px 0;
+}
+
+html.tv-mode .HomeScreen [data-tv-focusable="true"] {
+  min-height: 200px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  font-size: 1.25rem;
 }
 
 .pb-safe {

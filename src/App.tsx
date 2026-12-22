@@ -1,5 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import {
+import { useCallback, useEffect, useRef, useState } from 'react';import {
   ArrowLeft,
   BookOpen,
   Calculator,
@@ -167,6 +166,96 @@ export default function App() {
     store.settings.displayProfile === 'tv720' ||
     store.settings.displayProfile === 'tv1080' ||
     store.settings.displayProfile === 'tv4k';
+
+  const tvFocusRef = useRef<HTMLElement | null>(null);
+  const tvFocusablesRef = useRef<HTMLElement[]>([]);
+  const tvFocusIndexRef = useRef(-1);
+
+  useEffect(() => {
+    if (!isTvProfile) {
+      tvFocusIndexRef.current = -1;
+      tvFocusRef.current = null;
+      tvFocusablesRef.current = [];
+      return;
+    }
+
+    const updateFocusables = () => {
+      tvFocusablesRef.current = Array.from(
+        document.querySelectorAll<HTMLElement>('[data-tv-focusable="true"]')
+      ).filter((el) => el.offsetParent !== null);
+    };
+
+    updateFocusables();
+
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName.toLowerCase();
+      const typing = tag === 'input' || tag === 'textarea' || tag === 'select';
+      if (typing) return;
+
+      if (e.key === 'Escape' && route !== 'home') {
+        navigate('home');
+        return;
+      }
+
+      if (!isTvProfile) return;
+
+      const focusables = tvFocusablesRef.current;
+      if (focusables.length === 0) return;
+
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+        e.preventDefault();
+        const isVertical = e.key === 'ArrowDown' || e.key === 'ArrowUp';
+        const dir = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : -1;
+
+        if (tvFocusIndexRef.current === -1) {
+          tvFocusIndexRef.current = dir === 1 ? 0 : focusables.length - 1;
+        } else {
+          tvFocusIndexRef.current = (tvFocusIndexRef.current + dir + focusables.length) % focusables.length;
+        }
+
+        const next = focusables[tvFocusIndexRef.current];
+        next.focus();
+        next.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        return;
+      }
+
+      if ((e.key === 'Enter' || e.key === ' ' || e.key === 'Select') && tvFocusIndexRef.current !== -1) {
+        e.preventDefault();
+        const active = focusables[tvFocusIndexRef.current];
+        if (active && typeof (active as HTMLElement).click === 'function') {
+          (active as HTMLElement).click();
+        }
+        return;
+      }
+
+      if (e.key === 'PageDown' || e.key === 'PageUp') {
+        e.preventDefault();
+        const scrollAmount = e.key === 'PageDown' ? 400 : -400;
+        window.scrollBy(0, scrollAmount);
+        return;
+      }
+    };
+
+    updateFocusables();
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      tvFocusIndexRef.current = -1;
+    };
+  }, [isTvProfile, route, navigate]);
+
+  const resetTvFocus = useCallback(() => {
+    tvFocusIndexRef.current = -1;
+    tvFocusablesRef.current = [];
+    tvFocusRef.current = null;
+  }, []);
+
+  useEffect(() => {
+    if (isTvProfile) {
+      resetTvFocus();
+    }
+  }, [route, resetTvFocus, isTvProfile]);
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', store.settings.darkInvert);
