@@ -21,4 +21,5 @@
     <color name="white">#FFFFFF</color>
     <color name="black">#000000</color>
     <color name="transparent">#00000000</color>
+    <color name="ic_launcher_background">#181614</color>
 </resources>

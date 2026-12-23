@@ -3,7 +3,7 @@
         <item name="colorPrimary">@color/ink_bar_bg</item>
         <item name="colorPrimaryVariant">@color/ink_border</item>
         <item name="colorOnPrimary">@color/ink_bar_text</item>
-        <item name="android:windowBackground">@color/ink_canvas</item>
+        <item name="android:windowBackground">@drawable/splash_screen</item>
         <item name="android:statusBarColor">@color/ink_bar_bg</item>
         <item name="android:navigationBarColor">@color/ink_bar_bg</item>
     </style>
