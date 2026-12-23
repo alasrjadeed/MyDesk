@@ -19,6 +19,56 @@
   --ink-bar-text: #f7f4ec;
   --ink-invert-bg: #181614;
   --ink-invert-text: #f7f4ec;
+  --ink-accent: #d96a1f;
+  --ink-accent-ink: #181614;
+}
+
+/* Default: orange accent with black title bar */
+:root,
+[data-theme="orange"] {
+  --ink-accent: #e67c2a;
+  --ink-accent-ink: #181614;
+  --ink-bar-bg: #181614;
+  --ink-bar-text: #f6efe2;
+  --ink-invert-bg: #e67c2a;
+  --ink-invert-text: #181614;
+}
+
+/* Classic e-ink / paper */
+[data-theme="ink"] {
+  --ink-accent: #181614;
+  --ink-accent-ink: #f7f4ec;
+  --ink-bar-bg: #181614;
+  --ink-bar-text: #f7f4ec;
+  --ink-invert-bg: #181614;
+  --ink-invert-text: #f7f4ec;
+}
+
+/* OLED black with orange accent */
+[data-theme="oled"] {
+  --ink-canvas: #050505;
+  --ink-paper: #0f0f0e;
+  --ink-surface: #171615;
+  --ink-text: #f3eee4;
+  --ink-muted: #b3aa9c;
+  --ink-border: #f0a45a;
+  --ink-hairline: #3a3530;
+  --ink-bar-bg: #000000;
+  --ink-bar-text: #f3eee4;
+  --ink-invert-bg: #e67c2a;
+  --ink-invert-text: #141210;
+  --ink-accent: #e67c2a;
+  --ink-accent-ink: #141210;
+}
+
+/* Custom accent (set via --custom-accent inline) */
+[data-theme="custom"] {
+  --ink-accent: var(--custom-accent, #e67c2a);
+  --ink-accent-ink: #181614;
+  --ink-bar-bg: #181614;
+  --ink-bar-text: #f6efe2;
+  --ink-invert-bg: var(--custom-accent, #e67c2a);
+  --ink-invert-text: #181614;
 }
 
 .dark {
@@ -35,6 +85,47 @@
   --ink-invert-text: #151412;
 }
 
+/* Dark + orange (default) keeps orange actions */
+.dark[data-theme="orange"],
+.dark:not([data-theme]) {
+  --ink-bar-bg: #1b1917;
+  --ink-bar-text: #f3ede1;
+  --ink-invert-bg: #e67c2a;
+  --ink-invert-text: #181614;
+  --ink-border: #e6b17a;
+  --ink-accent: #e67c2a;
+}
+
+.dark[data-theme="ink"] {
+  --ink-invert-bg: #ece7db;
+  --ink-invert-text: #151412;
+  --ink-accent: #ece7db;
+  --ink-border: #e5dfd1;
+}
+
+.dark[data-theme="oled"] {
+  --ink-canvas: #000000;
+  --ink-paper: #0a0a0a;
+  --ink-surface: #141312;
+  --ink-text: #f3eee4;
+  --ink-muted: #b3aa9c;
+  --ink-border: #f0a45a;
+  --ink-hairline: #33302b;
+  --ink-bar-bg: #000000;
+  --ink-bar-text: #f3eee4;
+  --ink-invert-bg: #e67c2a;
+  --ink-invert-text: #141210;
+}
+
+.dark[data-theme="custom"] {
+  --ink-bar-bg: #1b1917;
+  --ink-bar-text: #f3ede1;
+  --ink-invert-bg: var(--custom-accent, #e67c2a);
+  --ink-invert-text: #181614;
+  --ink-border: color-mix(in srgb, var(--custom-accent, #e67c2a) 70%, #f0ebe0);
+  --ink-accent: var(--custom-accent, #e67c2a);
+}
+
 @layer base {
   html, body {
     font-family: var(--font-sans);
@@ -49,6 +140,11 @@
 
   .tabular-nums {
     font-variant-numeric: tabular-nums;
+  }
+
+  ::selection {
+    background: color-mix(in srgb, var(--ink-accent) 28%, transparent);
+    color: var(--ink-text);
   }
 }
 
@@ -128,121 +224,75 @@ html.eink-sim *, html.eink-sim *::before, html.eink-sim *::after {
   animation-duration: 0.01ms !important;
 }
 
-/* Android TV Box Mode: enlarged legibility and prominent focus outlines for 45-inch screens */
-html.tv-mode {
-  font-size: 20px;
-}
-
-html.tv-mode body {
-  overflow-y: auto;
-  overflow-x: hidden;
-  -webkit-overflow-scrolling: touch;
-}
-
-html.tv-mode :focus-visible {
-  outline: 4px solid var(--ink-border);
-  outline-offset: 4px;
-  box-shadow: 0 0 0 2px var(--ink-text);
-}
-
+/* Focus visible (keyboard/remote) */
 :focus-visible {
   outline: 2px solid var(--ink-border);
   outline-offset: 2px;
 }
 
-/* TV remote focus indicator */
+/* TV / Android TV box mode: larger targets and clear remote focus.
+   Root font-size is controlled by JS (display profile + UI scale). */
+html.tv-mode body {
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+}
+
+html.tv-mode :focus-visible,
+html.tv-mode [data-tv-focusable="true"]:focus-visible {
+  outline: 4px solid var(--ink-border);
+  outline-offset: 4px;
+  box-shadow: 0 0 0 2px var(--ink-paper);
+}
+
 [data-tv-focusable="true"] {
-  transition: outline 0.1s ease, transform 0.1s ease;
+  scroll-margin: 24px;
 }
 
-[data-tv-focusable="true"]:focus-visible {
-  outline: 5px solid var(--ink-border);
-  outline-offset: 5px;
-  transform: scale(1.02);
-  z-index: 10;
-}
-
-/* TV-specific layout: larger containers for 45-inch screens */
 html.tv-mode .ink-window {
-  max-width: none !important;
-  width: 92vw !important;
-  max-width: 1800px !important;
+  width: min(96vw, 1760px) !important;
+  max-width: min(96vw, 1760px) !important;
   margin: 0 auto;
-  padding: 24px;
 }
 
 html.tv-mode .ink-titlebar {
   min-height: 72px;
-  gap: 8px;
-  padding: 0 20px;
-  font-size: 1.25rem;
+  padding-left: 20px;
+  padding-right: 20px;
 }
 
 html.tv-mode .ink-titlebar button {
-  min-width: 64px;
-  min-height: 64px;
-  padding: 16px;
-  font-size: 1.1rem;
-}
-
-html.tv-mode .ink-titlebar [data-tv-focusable="true"] {
-  min-width: 72px;
-  min-height: 72px;
+  min-width: 56px;
+  min-height: 56px;
 }
 
 html.tv-mode main {
-  padding: 24px 0;
-  overflow-y: auto;
-  max-height: 85vh;
-}
-
-html.tv-mode .font-display {
-  font-size: 1.25rem;
-}
-
-html.tv-mode h1, html.tv-mode h2, html.tv-mode h3 {
-  font-size: 1.5rem;
-}
-
-html.tv-mode p, html.tv-mode span, html.tv-mode div {
-  font-size: 1.1rem;
+  padding-bottom: 24px;
 }
 
 html.tv-mode .ink-tile {
-  min-height: 120px;
-  padding: 20px;
-  font-size: 1.15rem;
+  min-height: 112px;
+  padding: 18px;
 }
 
-html.tv-mode .ink-btn, html.tv-mode .ink-btn-primary {
-  min-width: 160px;
-  min-height: 60px;
-  padding: 16px 24px;
-  font-size: 1.1rem;
+html.tv-mode .home-launcher {
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 20px;
 }
 
-html.tv-mode .ink-input {
+html.tv-mode .home-launcher .ink-tile {
+  min-height: 168px;
+}
+
+html.tv-mode .ink-btn,
+html.tv-mode .ink-btn-primary {
   min-height: 56px;
-  padding: 16px;
-  font-size: 1.1rem;
+  padding: 14px 20px;
 }
 
-/* Ensure home screen tiles are large and remote-friendly on TV */
-html.tv-mode .HomeScreen {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 24px;
-  padding: 24px 0;
-}
-
-html.tv-mode .HomeScreen [data-tv-focusable="true"] {
-  min-height: 200px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 24px;
-  font-size: 1.25rem;
+html.tv-mode .ink-input,
+html.tv-mode select.ink-input {
+  min-height: 56px;
+  font-size: 1rem;
 }
 
 .pb-safe {

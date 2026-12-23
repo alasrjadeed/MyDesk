@@ -202,7 +202,7 @@ export function HomeScreen({ now, location, weather, settings, onOpen }: HomeScr
       </button>
 
       {/* App Launcher Grid */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3.5 sm:gap-4">
+      <div className="home-launcher grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-4">
         {visibleApps.map((app) => {
           const Icon = app.icon;
           return (
@@ -211,7 +211,7 @@ export function HomeScreen({ now, location, weather, settings, onOpen }: HomeScr
               type="button"
               onClick={() => onOpen(app.id)}
               data-tv-focusable="true"
-              className="ink-tile flex min-h-[104px] sm:min-h-[112px] flex-col items-center justify-center gap-2.5 px-3 py-4 text-center"
+              className="ink-tile flex min-h-[112px] sm:min-h-[124px] flex-col items-center justify-center gap-3 px-4 py-5 text-center"
             >
               <Icon className="h-8 w-8 shrink-0" strokeWidth={1.6} />
               <span className="font-display text-sm font-medium leading-tight">

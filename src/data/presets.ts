@@ -291,6 +291,8 @@ export function createDefaultDeskStore(): DeskStore {
       showSeconds: false,
       darkInvert: false,
       einkSimulation: false,
+      colorTheme: 'orange',
+      customAccent: '#e67c2a',
       tvMode: false,
       displayProfile: 'auto',
       uiScale: 100,

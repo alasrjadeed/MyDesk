@@ -111,6 +111,8 @@ export type UrduTranslationId =
   | 'ur.maududi'
   | 'ur.junagarhi';
 
+export type ColorTheme = 'orange' | 'ink' | 'oled' | 'custom';
+
 export interface DeskSettings {
   deskName: string;
   defaultStartup:
@@ -129,6 +131,8 @@ export interface DeskSettings {
   showSeconds: boolean;
   darkInvert: boolean;
   einkSimulation: boolean;
+  colorTheme: ColorTheme;
+  customAccent: string;
   tvMode: boolean;
   displayProfile: DisplayProfile;
   uiScale: number;

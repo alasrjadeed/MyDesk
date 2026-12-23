@@ -1,9 +1,12 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import fs from 'fs';
-import path from 'path';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {defineConfig} from 'vite';
 import {VitePWA} from 'vite-plugin-pwa';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 export default defineConfig(() => {
   return {
@@ -15,31 +18,34 @@ export default defineConfig(() => {
         registerType: 'autoUpdate',
         includeAssets: ['icon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png', 'pwa-maskable-512x512.png'],
         manifest: {
-          id: '/',
+          id: './',
           name: 'Arooj Aamir Home — Personal Desktop Companion',
           short_name: 'Arooj Home',
           description: 'Local-first E-Ink personal desktop companion for PC, tablet, and Android TV box.',
           theme_color: '#181614',
           background_color: '#F7F4EC',
           display: 'standalone',
+          display_override: ['standalone', 'minimal-ui', 'browser'],
           orientation: 'any',
-          start_url: '/#home',
-          scope: '/',
+          start_url: './#home',
+          scope: './',
+          categories: ['utilities', 'lifestyle', 'productivity'],
+          prefer_related_applications: false,
           icons: [
             {
-              src: '/pwa-192x192.png',
+              src: './pwa-192x192.png',
               sizes: '192x192',
               type: 'image/png',
               purpose: 'any',
             },
             {
-              src: '/pwa-512x512.png',
+              src: './pwa-512x512.png',
               sizes: '512x512',
               type: 'image/png',
               purpose: 'any',
             },
             {
-              src: '/pwa-maskable-512x512.png',
+              src: './pwa-maskable-512x512.png',
               sizes: '512x512',
               type: 'image/png',
               purpose: 'maskable',

@@ -17,6 +17,14 @@ export function loadDeskStore(): DeskStore {
       settings: {
         ...defaults.settings,
         ...(parsed.settings ?? {}),
+        // Migrate older installs to the new orange/black default theme.
+        colorTheme: (parsed.settings as { colorTheme?: unknown } | undefined)?.colorTheme
+          ? ((parsed.settings as { colorTheme: DeskStore['settings']['colorTheme'] }).colorTheme)
+          : 'orange',
+        customAccent:
+          typeof (parsed.settings as { customAccent?: unknown } | undefined)?.customAccent === 'string'
+            ? ((parsed.settings as { customAccent: string }).customAccent)
+            : defaults.settings.customAccent,
         showAppsOnHome: {
           ...defaults.settings.showAppsOnHome,
           ...(parsed.settings?.showAppsOnHome ?? {}),
@@ -69,6 +77,14 @@ export function parseImportedBackup(raw: string): DeskStore | null {
       settings: {
         ...defaults.settings,
         ...(parsed.settings ?? {}),
+        // Migrate older installs to the new orange/black default theme.
+        colorTheme: (parsed.settings as { colorTheme?: unknown } | undefined)?.colorTheme
+          ? ((parsed.settings as { colorTheme: DeskStore['settings']['colorTheme'] }).colorTheme)
+          : 'orange',
+        customAccent:
+          typeof (parsed.settings as { customAccent?: unknown } | undefined)?.customAccent === 'string'
+            ? ((parsed.settings as { customAccent: string }).customAccent)
+            : defaults.settings.customAccent,
         showAppsOnHome: {
           ...defaults.settings.showAppsOnHome,
           ...(parsed.settings?.showAppsOnHome ?? {}),

@@ -424,9 +424,51 @@ export function SettingsApp({
               </select>
             </div>
 
+            <div className="py-3.5 space-y-2.5">
+              <div>
+                <p className="text-sm font-medium">Color Theme</p>
+                <p className="text-xs text-[var(--ink-muted)] mt-0.5">Default is orange accent with black. E-Ink stays available.</p>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {([
+                  ['orange', 'Orange / Black'],
+                  ['ink', 'E-Ink Paper'],
+                  ['oled', 'OLED Black'],
+                  ['custom', 'Custom'],
+                ] as const).map(([id, label]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => onUpdateSettings({ colorTheme: id })}
+                    className={`min-h-[44px] rounded-lg border-2 px-3 py-2 text-sm font-medium transition-colors ${
+                      settings.colorTheme === id
+                        ? 'bg-[var(--ink-invert-bg)] text-[var(--ink-invert-text)] border-[var(--ink-border)]'
+                        : 'bg-[var(--ink-paper)] text-[var(--ink-text)] border-[var(--ink-hairline)]'
+                    }`}
+                    aria-pressed={settings.colorTheme === id}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              {settings.colorTheme === 'custom' && (
+                <label className="flex items-center gap-3 text-sm pt-1">
+                  <span className="text-[var(--ink-muted)]">Accent color</span>
+                  <input
+                    type="color"
+                    value={settings.customAccent || '#e67c2a'}
+                    onChange={(e) => onUpdateSettings({ customAccent: e.target.value })}
+                    className="h-10 w-16 rounded border border-[var(--ink-hairline)] bg-transparent p-1"
+                    aria-label="Custom accent color"
+                  />
+                  <span className="font-mono text-xs text-[var(--ink-muted)]">{settings.customAccent || '#e67c2a'}</span>
+                </label>
+              )}
+            </div>
+
             <SwitchRow
               label={`${t.dark} ${t.theme}`}
-              hint="Light ink on dark screen for nighttime use"
+              hint="Dark mode for low light (works with all color themes)"
               checked={settings.darkInvert}
               onToggle={() => onUpdateSettings({ darkInvert: !settings.darkInvert })}
             />

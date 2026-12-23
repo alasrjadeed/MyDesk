@@ -167,102 +167,29 @@ export default function App() {
     store.settings.displayProfile === 'tv1080' ||
     store.settings.displayProfile === 'tv4k';
 
-  const tvFocusRef = useRef<HTMLElement | null>(null);
-  const tvFocusablesRef = useRef<HTMLElement[]>([]);
-  const tvFocusIndexRef = useRef(-1);
-
   useEffect(() => {
-    if (!isTvProfile) {
-      tvFocusIndexRef.current = -1;
-      tvFocusRef.current = null;
-      tvFocusablesRef.current = [];
-      return;
-    }
-
-    const updateFocusables = () => {
-      tvFocusablesRef.current = Array.from(
+    if (!isTvProfile) return;
+    // When entering a screen on TV, focus the first actionable item.
+    const id = window.setTimeout(() => {
+      const first = Array.from(
         document.querySelectorAll<HTMLElement>('[data-tv-focusable="true"]')
-      ).filter((el) => el.offsetParent !== null);
-    };
-
-    updateFocusables();
-
-    const onKey = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      const tag = target?.tagName.toLowerCase();
-      const typing = tag === 'input' || tag === 'textarea' || tag === 'select';
-      if (typing) return;
-
-      if (e.key === 'Escape' && route !== 'home') {
-        navigate('home');
-        return;
+      ).find((el) => el.offsetParent !== null);
+      if (first && document.activeElement === document.body) {
+        first.focus({ preventScroll: true });
       }
-
-      if (!isTvProfile) return;
-
-      const focusables = tvFocusablesRef.current;
-      if (focusables.length === 0) return;
-
-      if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
-        e.preventDefault();
-        const isVertical = e.key === 'ArrowDown' || e.key === 'ArrowUp';
-        const dir = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : -1;
-
-        if (tvFocusIndexRef.current === -1) {
-          tvFocusIndexRef.current = dir === 1 ? 0 : focusables.length - 1;
-        } else {
-          tvFocusIndexRef.current = (tvFocusIndexRef.current + dir + focusables.length) % focusables.length;
-        }
-
-        const next = focusables[tvFocusIndexRef.current];
-        next.focus();
-        next.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-        return;
-      }
-
-      if ((e.key === 'Enter' || e.key === ' ' || e.key === 'Select') && tvFocusIndexRef.current !== -1) {
-        e.preventDefault();
-        const active = focusables[tvFocusIndexRef.current];
-        if (active && typeof (active as HTMLElement).click === 'function') {
-          (active as HTMLElement).click();
-        }
-        return;
-      }
-
-      if (e.key === 'PageDown' || e.key === 'PageUp') {
-        e.preventDefault();
-        const scrollAmount = e.key === 'PageDown' ? 400 : -400;
-        window.scrollBy(0, scrollAmount);
-        return;
-      }
-    };
-
-    updateFocusables();
-    window.addEventListener('keydown', onKey);
-    return () => {
-      window.removeEventListener('keydown', onKey);
-      tvFocusIndexRef.current = -1;
-    };
-  }, [isTvProfile, route, navigate]);
-
-  const resetTvFocus = useCallback(() => {
-    tvFocusIndexRef.current = -1;
-    tvFocusablesRef.current = [];
-    tvFocusRef.current = null;
-  }, []);
+    }, 0);
+    return () => window.clearTimeout(id);
+  }, [isTvProfile, route]);
 
   useEffect(() => {
-    if (isTvProfile) {
-      resetTvFocus();
-    }
-  }, [route, resetTvFocus, isTvProfile]);
-
-  useEffect(() => {
-    document.documentElement.classList.toggle('dark', store.settings.darkInvert);
-    document.documentElement.classList.toggle('eink-sim', store.settings.einkSimulation);
-    document.documentElement.classList.toggle('tv-mode', isTvProfile);
-    document.documentElement.lang = store.settings.language;
-    document.documentElement.dir = isRTL(store.settings.language) ? 'rtl' : 'ltr';
+    const root = document.documentElement;
+    root.classList.toggle('dark', store.settings.darkInvert);
+    root.classList.toggle('eink-sim', store.settings.einkSimulation);
+    root.classList.toggle('tv-mode', isTvProfile);
+    root.dataset.theme = store.settings.colorTheme || 'orange';
+    root.style.setProperty('--custom-accent', store.settings.customAccent || '#e67c2a');
+    root.lang = store.settings.language;
+    root.dir = isRTL(store.settings.language) ? 'rtl' : 'ltr';
 
     const profileScale = PROFILE_BASE_SCALE[store.settings.displayProfile] ?? 100;
     const userScale =
@@ -273,15 +200,26 @@ export default function App() {
       store.settings.displayProfile === 'auto'
         ? userScale
         : Math.round((profileScale * userScale) / 100);
-    document.documentElement.style.fontSize = `${Math.max(12, Math.min(26, (16 * combinedScale) / 100))}px`;
+    root.style.fontSize = `${Math.max(12, Math.min(28, (16 * combinedScale) / 100))}px`;
 
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) {
-      metaTheme.setAttribute('content', store.settings.darkInvert ? '#ece7db' : '#181614');
+      const theme = store.settings.colorTheme || 'orange';
+      const dark = store.settings.darkInvert;
+      const accent = store.settings.customAccent || '#e67c2a';
+      const content =
+        theme === 'oled' ? '#000000'
+        : theme === 'custom' ? (dark ? '#1b1917' : '#181614')
+        : theme === 'ink' ? (dark ? '#191816' : '#181614')
+        : (dark ? '#1b1917' : '#181614');
+      metaTheme.setAttribute('content', content);
+      void accent; // accent used by CSS vars; meta uses bar tone for browser chrome
     }
   }, [
     store.settings.darkInvert,
     store.settings.einkSimulation,
+    store.settings.colorTheme,
+    store.settings.customAccent,
     isTvProfile,
     store.settings.displayProfile,
     store.settings.uiScale,
@@ -722,6 +660,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => navigate('home')}
+                  data-tv-focusable="true"
                   aria-label={t.home}
                   className="hidden sm:inline-flex h-8 w-8 items-center justify-center rounded-md hover:bg-white/15 dark:hover:bg-black/15"
                 >
