@@ -66,7 +66,7 @@ export function PWAInstallButton({ compact = false }: PWAInstallButtonProps) {
           <div className="ink-window w-full max-w-md p-6 shadow-xl">
             <div className="flex items-start justify-between gap-4">
               <h3 id="install-guide-title" className="font-display text-lg font-semibold">
-                Install Arooj Aamir Home
+                Install MyDesk
               </h3>
               <button
                 type="button"

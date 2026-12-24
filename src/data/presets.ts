@@ -254,7 +254,7 @@ export function createStarterNotes(): DeskNote[] {
     },
     {
       id: 'n-2',
-      title: 'Arooj Aamir Home Features',
+      title: 'MyDesk Features',
       content: '- Ramadan Daily Sehri, Iftari & Ayat\n- Live Traffic & Nearby Store Deals\n- English, Urdu (اردو) & Arabic (العربية)\n- Prayer Times with live countdown\n- Islamic Calendar & iCal agenda\n- Aviation Radar & live Weather\n- Notes, Calculator, Clock & Settings',
       updatedAt: now - 86400000,
     },
@@ -283,7 +283,7 @@ export function createDefaultDeskStore(): DeskStore {
   return {
     version: 1,
     settings: {
-      deskName: 'Arooj Aamir Home',
+      deskName: 'MyDesk',
       defaultStartup: 'home',
       language: 'en',
       urduTranslation: 'ur.jawadi',

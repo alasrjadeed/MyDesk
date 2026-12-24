@@ -25,6 +25,12 @@ export function loadDeskStore(): DeskStore {
           typeof (parsed.settings as { customAccent?: unknown } | undefined)?.customAccent === 'string'
             ? ((parsed.settings as { customAccent: string }).customAccent)
             : defaults.settings.customAccent,
+        deskName:
+          (parsed.settings as { deskName?: unknown } | undefined)?.deskName === 'Arooj Aamir Home'
+            ? defaults.settings.deskName
+            : (typeof (parsed.settings as { deskName?: unknown } | undefined)?.deskName === 'string'
+              ? ((parsed.settings as { deskName: string }).deskName)
+              : defaults.settings.deskName),
         showAppsOnHome: {
           ...defaults.settings.showAppsOnHome,
           ...(parsed.settings?.showAppsOnHome ?? {}),
@@ -85,6 +91,12 @@ export function parseImportedBackup(raw: string): DeskStore | null {
           typeof (parsed.settings as { customAccent?: unknown } | undefined)?.customAccent === 'string'
             ? ((parsed.settings as { customAccent: string }).customAccent)
             : defaults.settings.customAccent,
+        deskName:
+          (parsed.settings as { deskName?: unknown } | undefined)?.deskName === 'Arooj Aamir Home'
+            ? defaults.settings.deskName
+            : (typeof (parsed.settings as { deskName?: unknown } | undefined)?.deskName === 'string'
+              ? ((parsed.settings as { deskName: string }).deskName)
+              : defaults.settings.deskName),
         showAppsOnHome: {
           ...defaults.settings.showAppsOnHome,
           ...(parsed.settings?.showAppsOnHome ?? {}),

@@ -19,8 +19,8 @@ export default defineConfig(() => {
         includeAssets: ['icon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png', 'pwa-maskable-512x512.png'],
         manifest: {
           id: './',
-          name: 'Arooj Aamir Home — Personal Desktop Companion',
-          short_name: 'Arooj Home',
+          name: 'MyDesk — Personal Desktop Companion',
+          short_name: 'MyDesk',
           description: 'Local-first E-Ink personal desktop companion for PC, tablet, and Android TV box.',
           theme_color: '#181614',
           background_color: '#F7F4EC',

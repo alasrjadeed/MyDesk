@@ -66,7 +66,7 @@ export interface TranslationStrings {
 
 export const TRANSLATIONS: Record<AppLanguage, TranslationStrings> = {
   en: {
-    appName: 'Arooj Aamir Home',
+    appName: 'MyDesk',
     home: 'Home',
     ramadan: 'Ramadan',
     quran: 'Quran Audio',

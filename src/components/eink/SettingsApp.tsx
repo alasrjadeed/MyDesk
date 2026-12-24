@@ -228,12 +228,12 @@ export function SettingsApp({
                   maxLength={40}
                   value={settings.deskName}
                   onChange={(e) => onUpdateSettings({ deskName: e.target.value })}
-                  placeholder="Arooj Aamir Home"
+                  placeholder="MyDesk"
                   className="ink-input min-h-[40px] px-3 text-sm flex-1 sm:w-56"
                 />
                 <button
                   type="button"
-                  onClick={() => onUpdateSettings({ deskName: 'Arooj Aamir Home' })}
+                  onClick={() => onUpdateSettings({ deskName: 'MyDesk' })}
                   className="ink-btn min-h-[40px] px-3 text-xs font-medium shrink-0"
                 >
                   Reset
