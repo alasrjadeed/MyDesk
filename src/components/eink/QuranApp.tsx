@@ -23,12 +23,14 @@ import {
 } from '../../utils/freeApis';
 import {
   TRANSLATION_LANGUAGES,
-  VOICE_PAIRS,
+  buildPlaybackTracks,
   buildVerseAudioUrl,
+  getArabicVoices,
+  getPreferredVoiceForLanguage,
   getTextEdition,
   getTextLanguage,
+  getTranslationVoices,
   getVoice,
-  getVoicePair,
 } from '../../utils/quranLanguages';
 import { loadQuranPrefs, saveQuranPrefs } from '../../utils/quranPrefs';
 
@@ -40,13 +42,12 @@ interface QuranAppProps {
 
 const LAST_SURAH_KEY = 'arooj_last_surah_v1';
 
-const QUICK_PAIRS = [
-  { id: 'ar.alafasy+en.walk', label: 'English (Default)' },
-  { id: 'ar.alafasy+ur.khan', label: 'Urdu' },
-  { id: 'ar.alafasy+archive.bn', label: 'Bengali' },
-  { id: 'ar.alafasy+archive.fil', label: 'Filipino' },
-  { id: 'every.ghamadi+zh.chinese', label: 'Chinese' },
-  { id: 'ar-alafasy-only', label: 'Arabic Only' },
+const QUICK_LANGUAGES = [
+  { id: 'en', label: 'English (Default)' },
+  { id: 'ur', label: 'Urdu' },
+  { id: 'bn', label: 'Bengali' },
+  { id: 'fil', label: 'Filipino' },
+  { id: 'zh', label: 'Chinese' },
 ];
 
 function voiceLabel(voiceId: string): string {
@@ -76,7 +77,11 @@ export function QuranApp({
   const [error, setError] = useState<string | null>(null);
 
   const [initialPrefs] = useState(loadQuranPrefs);
-  const [voicePairId, setVoicePairId] = useState(initialPrefs.voicePairId);
+  const [arabicVoiceId, setArabicVoiceId] = useState(initialPrefs.arabicVoiceId);
+  const [translationVoiceId, setTranslationVoiceId] = useState(
+    initialPrefs.translationVoiceId
+  );
+  const [withTranslation, setWithTranslation] = useState(initialPrefs.withTranslation);
   const [textLanguage, setTextLanguage] = useState(initialPrefs.textLanguage);
   const [textEdition, setTextEdition] = useState(initialPrefs.textEdition);
   const [showTranslationText, setShowTranslationText] = useState(
@@ -90,9 +95,7 @@ export function QuranApp({
   const prevUrduTranslationRef = useRef(urduTranslation);
 
   const [activeAyahIdx, setActiveAyahIdx] = useState(0);
-  const [activeTrack, setActiveTrack] = useState<string>(
-    getVoicePair(initialPrefs.voicePairId).tracks[0]
-  );
+  const [activeTrack, setActiveTrack] = useState<string>(initialPrefs.arabicVoiceId);
   const [isPlaying, setIsPlaying] = useState(false);
   const [audioError, setAudioError] = useState<string | null>(null);
 
@@ -111,35 +114,54 @@ export function QuranApp({
   const activeTrackRef = useRef<string>(activeTrack);
   const autoAdvanceRef = useRef(autoAdvance);
   const continueAllSurahsRef = useRef(continueAllSurahs);
-  const voicePairIdRef = useRef(voicePairId);
+  const activeTracks = useMemo(
+    () => buildPlaybackTracks(arabicVoiceId, translationVoiceId, withTranslation),
+    [arabicVoiceId, translationVoiceId, withTranslation]
+  );
+  const activeTracksRef = useRef(activeTracks);
 
   bundleRef.current = bundle;
   activeAyahIdxRef.current = activeAyahIdx;
   activeTrackRef.current = activeTrack;
   autoAdvanceRef.current = autoAdvance;
   continueAllSurahsRef.current = continueAllSurahs;
-  voicePairIdRef.current = voicePairId;
+  activeTracksRef.current = activeTracks;
 
   useEffect(() => {
     saveQuranPrefs({
-      voicePairId,
+      arabicVoiceId,
+      translationVoiceId,
+      withTranslation,
       textLanguage,
       textEdition,
       showTranslationText,
       autoAdvance,
       continueAllSurahs,
     });
-  }, [voicePairId, textLanguage, textEdition, showTranslationText, autoAdvance, continueAllSurahs]);
+  }, [
+    arabicVoiceId,
+    translationVoiceId,
+    withTranslation,
+    textLanguage,
+    textEdition,
+    showTranslationText,
+    autoAdvance,
+    continueAllSurahs,
+  ]);
 
-  const voicePair = useMemo(() => getVoicePair(voicePairId), [voicePairId]);
   const textLang = useMemo(() => getTextLanguage(textLanguage), [textLanguage]);
   const selectedEdition = useMemo(() => getTextEdition(textEdition), [textEdition]);
-
+  const spokenVoiceForLang = useMemo(
+    () => getPreferredVoiceForLanguage(textLanguage),
+    [textLanguage]
+  );
   // Explicit Urdu translator selection in Settings also switches playback to Urdu
   useEffect(() => {
     if (prevUrduTranslationRef.current !== urduTranslation) {
       prevUrduTranslationRef.current = urduTranslation;
-      setVoicePairId('ar.alafasy+ur.khan');
+      setArabicVoiceId('ar.alafasy');
+      setTranslationVoiceId('ur.khan');
+      setWithTranslation(true);
       setTextLanguage('ur');
       setTextEdition(
         getTextLanguage('ur').editions.some((e) => e.id === urduTranslation)
@@ -182,7 +204,7 @@ export function QuranApp({
     if (audioRef.current) {
       audioRef.current.removeAttribute('src');
     }
-    const firstTrack = getVoicePair(voicePairIdRef.current).tracks[0];
+    const firstTrack = activeTracksRef.current[0];
     setActiveAyahIdx(0);
     setActiveTrack(firstTrack);
     activeAyahIdxRef.current = 0;
@@ -235,20 +257,19 @@ export function QuranApp({
       curBundle: SurahBundle | null,
       curIdx: number,
       curTrack: string,
-      pairId: string,
+      tracks: string[],
       allowAdvance: boolean
     ): { idx: number; track: string } | null => {
       if (!curBundle) return null;
-      const pair = getVoicePair(pairId);
-      const verseTracks = pair.tracks.filter((id) => getVoice(id)?.kind !== 'surah');
-      const spokenTrack = pair.tracks.find((id) => getVoice(id)?.kind === 'surah');
+      const verseTracks = tracks.filter((id) => getVoice(id)?.kind !== 'surah');
+      const spokenTrack = tracks.find((id) => getVoice(id)?.kind === 'surah');
       const pos = verseTracks.indexOf(curTrack);
       if (pos !== -1 && pos < verseTracks.length - 1) {
         return { idx: curIdx, track: verseTracks[pos + 1] };
       }
       if (!allowAdvance) return null;
       if (curIdx < curBundle.ayahs.length - 1) {
-        return { idx: curIdx + 1, track: verseTracks[0] ?? pair.tracks[0] };
+        return { idx: curIdx + 1, track: verseTracks[0] ?? tracks[0] };
       }
       if (spokenTrack && curBundle.spokenSurahAudio[spokenTrack]) {
         return { idx: curIdx, track: spokenTrack };
@@ -264,7 +285,7 @@ export function QuranApp({
         bundleRef.current,
         idx,
         track,
-        voicePairIdRef.current,
+        activeTracksRef.current,
         autoAdvanceRef.current && !singleAyahRef.current
       );
       const curBundle = bundleRef.current;
@@ -370,7 +391,7 @@ export function QuranApp({
   useEffect(() => {
     if (!bundle || !pendingAutoPlayRef.current) return;
     pendingAutoPlayRef.current = false;
-    const firstTrack = getVoicePair(voicePairIdRef.current).tracks[0];
+    const firstTrack = activeTracksRef.current[0];
     startTrack(0, firstTrack, false);
   }, [bundle, startTrack]);
 
@@ -408,7 +429,7 @@ export function QuranApp({
       el.pause();
       setIsPlaying(false);
     } else {
-      const available = voicePair.tracks;
+      const available = activeTracks;
       const targetTrack = available.includes(activeTrackRef.current)
         ? activeTrackRef.current
         : available[0];
@@ -435,7 +456,7 @@ export function QuranApp({
     const curBundle = bundleRef.current;
     if (!curBundle) return;
     const clamped = Math.max(0, Math.min(curBundle.ayahs.length - 1, idx));
-    const firstTrack = getVoicePair(voicePairIdRef.current).tracks[0];
+    const firstTrack = activeTracksRef.current[0];
     singleAyahRef.current = single;
     setAyahMenuIdx(null);
     startTrack(clamped, firstTrack, false);
@@ -447,7 +468,7 @@ export function QuranApp({
       curBundle,
       activeAyahIdxRef.current,
       activeTrackRef.current,
-      voicePairIdRef.current,
+      activeTracksRef.current,
       autoAdvanceRef.current && !singleAyahRef.current
     );
     if (next) {
@@ -498,7 +519,7 @@ export function QuranApp({
           curBundle,
           activeAyahIdxRef.current,
           curTrack,
-          voicePairIdRef.current,
+          activeTracksRef.current,
           autoAdvanceRef.current && !singleAyahRef.current
         )
       : null;
@@ -517,27 +538,58 @@ export function QuranApp({
     setIsPlaying(false);
   }, [getNextStep, startTrack]);
 
-  const handlePairChange = (nextPairId: string) => {
-    const nextPair = getVoicePair(nextPairId);
-    setVoicePairId(nextPairId);
-    voicePairIdRef.current = nextPairId;
-    const lang = getTextLanguage(nextPair.lang);
-    setTextLanguage(lang.id);
-    setTextEdition(lang.defaultEdition);
-    setShowTranslationText(true);
+  const restartFromFirstTrack = (nextTracks: string[]) => {
     if (isPlaying || shouldPlayRef.current) {
-      startTrack(activeAyahIdxRef.current, nextPair.tracks[0], false);
+      startTrack(activeAyahIdxRef.current, nextTracks[0], false);
     } else {
-      activeTrackRef.current = nextPair.tracks[0];
-      setActiveTrack(nextPair.tracks[0]);
+      activeTrackRef.current = nextTracks[0];
+      setActiveTrack(nextTracks[0]);
+    }
+  };
+
+  const handleModeChange = (nextWithTranslation: boolean) => {
+    setWithTranslation(nextWithTranslation);
+    restartFromFirstTrack(
+      buildPlaybackTracks(arabicVoiceId, translationVoiceId, nextWithTranslation)
+    );
+  };
+
+  const handleArabicVoiceChange = (nextArabicId: string) => {
+    setArabicVoiceId(nextArabicId);
+    restartFromFirstTrack(
+      buildPlaybackTracks(nextArabicId, translationVoiceId, withTranslation)
+    );
+  };
+
+  const handleTranslationVoiceChange = (nextVoiceId: string) => {
+    setTranslationVoiceId(nextVoiceId);
+    if (nextVoiceId) {
+      const voice = getVoice(nextVoiceId);
+      const langId = voice?.language ?? textLanguage;
+      const lang = getTextLanguage(langId);
+      setTextLanguage(lang.id);
+      setTextEdition(lang.defaultEdition);
+      setShowTranslationText(true);
+      setWithTranslation(true);
+      restartFromFirstTrack(buildPlaybackTracks(arabicVoiceId, nextVoiceId, true));
+    } else {
+      setWithTranslation(false);
+      restartFromFirstTrack(buildPlaybackTracks(arabicVoiceId, '', false));
     }
   };
 
   const handleLanguageChange = (nextLangId: string) => {
     const lang = getTextLanguage(nextLangId);
+    const spoken = getPreferredVoiceForLanguage(lang.id);
     setTextLanguage(lang.id);
     setTextEdition(lang.defaultEdition);
     setShowTranslationText(true);
+    // Keep Arabic + translation paired when a voice exists; otherwise fall back
+    // to Arabic-only audio while still displaying the selected translation text.
+    setTranslationVoiceId(spoken?.id ?? '');
+    restartFromFirstTrack(
+      buildPlaybackTracks(arabicVoiceId, spoken?.id ?? '', withTranslation)
+    );
   };
 
   const filteredSurahs = useMemo(() => {
@@ -638,15 +690,18 @@ export function QuranApp({
             )}
           </div>
 
-          {/* Quick voice pairings */}
+          {/* With translation / Without translation playback mode */}
           <div className="flex flex-wrap gap-1.5">
-            {QUICK_PAIRS.map((pair) => {
-              const active = voicePairId === pair.id;
+            {[
+              { id: true, label: 'With Translation' },
+              { id: false, label: 'Without Translation (Arabic Only)' },
+            ].map((mode) => {
+              const active = withTranslation === mode.id;
               return (
                 <button
-                  key={pair.id}
+                  key={String(mode.id)}
                   type="button"
-                  onClick={() => handlePairChange(pair.id)}
+                  onClick={() => handleModeChange(mode.id)}
                   data-tv-focusable="true"
                   className={`min-h-[34px] rounded-lg border-[1.5px] border-[var(--ink-border)] px-2.5 text-xs font-medium transition-colors ${
                     active
@@ -654,27 +709,67 @@ export function QuranApp({
                       : 'bg-[var(--ink-paper)] hover:bg-[var(--ink-surface)]'
                   }`}
                 >
-                  {pair.label}
+                  {mode.label}
                 </button>
               );
             })}
           </div>
 
-          {/* Full voice pairing & translation selectors */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          {/* Quick translation languages */}
+          <div className="flex flex-wrap gap-1.5">
+            {QUICK_LANGUAGES.map((lang) => {
+              const active = textLanguage === lang.id;
+              return (
+                <button
+                  key={lang.id}
+                  type="button"
+                  onClick={() => handleLanguageChange(lang.id)}
+                  data-tv-focusable="true"
+                  className={`min-h-[32px] rounded-lg border border-[var(--ink-hairline)] px-2.5 text-xs font-medium transition-colors ${
+                    active
+                      ? 'bg-[var(--ink-surface)] border-[var(--ink-border)]'
+                      : 'bg-[var(--ink-paper)] hover:bg-[var(--ink-surface)]'
+                  }`}
+                >
+                  {lang.label}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Reciter, spoken translation & text language selectors */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             <div className="space-y-1">
-              <label htmlFor="quran-voice-pair" className="block text-xs font-medium">
-                Voice &amp; Recitation
+              <label htmlFor="quran-arabic-voice" className="block text-xs font-medium">
+                Arabic Reciter
               </label>
               <select
-                id="quran-voice-pair"
-                value={voicePairId}
-                onChange={(e) => handlePairChange(e.target.value)}
+                id="quran-arabic-voice"
+                value={arabicVoiceId}
+                onChange={(e) => handleArabicVoiceChange(e.target.value)}
                 className="ink-input min-h-[38px] w-full px-2.5 text-xs"
               >
-                {VOICE_PAIRS.map((pair) => (
-                  <option key={pair.id} value={pair.id}>
-                    {pair.label}
+                {getArabicVoices().map((v) => (
+                  <option key={v.id} value={v.id}>
+                    {v.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-1">
+              <label htmlFor="quran-spoken-tr" className="block text-xs font-medium">
+                Spoken Translation
+              </label>
+              <select
+                id="quran-spoken-tr"
+                value={withTranslation ? translationVoiceId : ''}
+                onChange={(e) => handleTranslationVoiceChange(e.target.value)}
+                className="ink-input min-h-[38px] w-full px-2.5 text-xs"
+              >
+                <option value="">None — Arabic + text only</option>
+                {getTranslationVoices().map((v) => (
+                  <option key={v.id} value={v.id}>
+                    {v.label}{v.language === textLanguage ? ' ★' : ''}
                   </option>
                 ))}
               </select>
@@ -700,7 +795,7 @@ export function QuranApp({
                   aria-label="Translation edition"
                   value={textEdition}
                   onChange={(e) => setTextEdition(e.target.value)}
-                  className="ink-input min-h-[38px] w-[44%] min-w-0 px-2 text-xs"
+                  className="ink-input min-h-[38px] w-[42%] min-w-0 px-2 text-xs"
                 >
                   {textLang.editions.map((ed) => (
                     <option key={ed.id} value={ed.id}>
@@ -711,6 +806,21 @@ export function QuranApp({
               </div>
             </div>
           </div>
+
+          {withTranslation && !translationVoiceId && (
+            <p className="text-xs text-[var(--ink-muted)]" role="status">
+              No spoken translation voice for {textLang.label}. {showTranslationText ? 'Translation text is shown' : 'Translation text is hidden'} and Arabic plays without translation audio.
+            </p>
+          )}
+          {withTranslation && spokenVoiceForLang && spokenVoiceForLang.id !== translationVoiceId && (
+            <button
+              type="button"
+              onClick={() => handleTranslationVoiceChange(spokenVoiceForLang.id)}
+              className="text-xs underline underline-offset-2 text-start"
+            >
+              Switch spoken translation to {spokenVoiceForLang.label} for {textLang.label}
+            </button>
+          )}
 
           {/* Playback Controls Row */}
           <div className="flex flex-wrap items-center justify-between gap-3">

@@ -240,6 +240,42 @@ export const VOICE_PAIRS: VoicePair[] = [
 ];
 
 export const DEFAULT_VOICE_PAIR_ID = 'ar.alafasy+en.walk';
+export const DEFAULT_ARABIC_VOICE_ID = 'ar.alafasy';
+export const DEFAULT_TRANSLATION_VOICE_ID = 'en.walk';
+
+export function getArabicVoices(): VoiceOption[] {
+  return VOICE_OPTIONS.filter((v) => v.kind === 'arabic');
+}
+
+export function getTranslationVoices(): VoiceOption[] {
+  return VOICE_OPTIONS.filter((v) => v.kind !== 'arabic');
+}
+
+export function getSpokenVoicesForLanguage(langId: string): VoiceOption[] {
+  return getTranslationVoices().filter((v) => v.language === langId);
+}
+
+/** Best spoken translation voice for a language, preferring verse-by-verse audio. */
+export function getPreferredVoiceForLanguage(langId: string): VoiceOption | undefined {
+  const options = getSpokenVoicesForLanguage(langId);
+  return options.find((v) => v.kind === 'verse') ?? options[0];
+}
+
+/** Build the ordered playback tracks: Arabic first, then translation if enabled & available. */
+export function buildPlaybackTracks(
+  arabicVoiceId: string,
+  translationVoiceId: string,
+  withTranslation: boolean
+): string[] {
+  const arabic = getVoice(arabicVoiceId)?.kind === 'arabic'
+    ? arabicVoiceId
+    : DEFAULT_ARABIC_VOICE_ID;
+  const translation = getVoice(translationVoiceId);
+  if (withTranslation && translation && translation.kind !== 'arabic') {
+    return [arabic, translation.id];
+  }
+  return [arabic];
+}
 
 export function getVoice(id: string): VoiceOption | undefined {
   return VOICE_OPTIONS.find((v) => v.id === id);
