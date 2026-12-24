@@ -6,6 +6,13 @@ import type {
   UrduTranslationId,
 } from '../types';
 import type { PrayerSchedule } from './prayer';
+import {
+  VOICE_OPTIONS,
+  buildSurahSpokenAudioUrl,
+  buildVerseAudioUrl,
+  getRequiredAudioEditions,
+  getTextEdition,
+} from './quranLanguages';
 
 export const URDU_TRANSLATIONS: {
   id: UrduTranslationId;
@@ -276,6 +283,10 @@ export interface QuranAyahItem {
   arabic: string;
   english: string;
   urdu: string;
+  /** Text of the currently selected translation edition. */
+  translationText: string;
+  /** Verse-by-verse audio URL per voice ID (see quranLanguages.ts). */
+  audioTracks: Record<string, string>;
   audioAr: string;
   audioArAlt?: string;
   audioUr: string;
@@ -287,6 +298,8 @@ export interface QuranAyahItem {
 export interface SurahBundle {
   meta: SurahMeta;
   ayahs: QuranAyahItem[];
+  /** Surah-level spoken translation MP3 per voice ID (e.g. Bengali / Filipino). */
+  spokenSurahAudio: Record<string, string>;
 }
 
 const SURAH_LIST_KEY = 'arooj_surah_list_v1';
@@ -346,19 +359,25 @@ interface RawEditionNode {
 }
 
 /**
- * Fetches a full Surah with Arabic Uthmani, English (Sahih), selected Urdu translation text
- * AND Arabic (Alafasy), Urdu (Shamshad Ali Khan), English (Ibrahim Walk) audio MP3 URLs.
+ * Fetches a full Surah with Arabic Uthmani, the selected translation text (any supported
+ * language), and verse-by-verse / surah-by-surah audio URLs for all free voice options.
  */
 export async function fetchSurahWithAudio(
   surahNumber: number,
-  urduEdition: UrduTranslationId = 'ur.jawadi'
+  textEditionId: string = 'en.sahih'
 ): Promise<SurahBundle> {
-  const cacheKey = `${SURAH_CACHE_PREFIX}${surahNumber}_${urduEdition}`;
+  const selectedEdition = getTextEdition(textEditionId);
+  const cacheKey = `${SURAH_CACHE_PREFIX}${surahNumber}_${selectedEdition.id}`;
   try {
     const cached = window.localStorage.getItem(cacheKey);
     if (cached) {
       const parsed = JSON.parse(cached) as SurahBundle;
-      if (parsed?.meta && Array.isArray(parsed?.ayahs) && parsed.ayahs.length > 0) {
+      if (
+        parsed?.meta &&
+        Array.isArray(parsed?.ayahs) &&
+        parsed.ayahs.length > 0 &&
+        parsed.spokenSurahAudio
+      ) {
         return parsed;
       }
     }
@@ -366,9 +385,19 @@ export async function fetchSurahWithAudio(
     // Ignore storage read issues
   }
 
-  const editions = `quran-uthmani,en.sahih,${urduEdition},ar.alafasy,ur.khan,en.walk`;
-  const url = `https://api.alquran.cloud/v1/surah/${surahNumber}/editions/${editions}`;
-  const res = await fetchWithTimeout(url, 15000);
+  const editionIds = Array.from(
+    new Set([
+      'quran-uthmani',
+      'en.sahih',
+      'ur.jawadi',
+      ...(selectedEdition.source === 'alquran' && selectedEdition.editionId
+        ? [selectedEdition.editionId]
+        : []),
+      ...getRequiredAudioEditions(),
+    ])
+  );
+  const url = `https://api.alquran.cloud/v1/surah/${surahNumber}/editions/${editionIds.join(',')}`;
+  const res = await fetchWithTimeout(url, 20000);
   if (!res.ok) throw new Error('Could not load Surah audio');
   const json = await res.json();
   const list: RawEditionNode[] = Array.isArray(json?.data) ? json.data : [];
@@ -378,30 +407,69 @@ export async function fetchSurahWithAudio(
 
   const arText = findEd('quran-uthmani');
   const enText = findEd('en.sahih');
-  const urText = findEd(urduEdition);
-  const arAud = findEd('ar.alafasy');
-  const urAud = findEd('ur.khan');
-  const enAud = findEd('en.walk');
+  const urText = findEd('ur.jawadi');
+  const selectedText =
+    selectedEdition.source === 'alquran' && selectedEdition.editionId
+      ? findEd(selectedEdition.editionId) ?? enText
+      : null;
 
   if (!arText?.ayahs?.length) {
     throw new Error('Surah verses unavailable');
   }
 
+  // Quran.com fallback for languages/translations not on Al-Quran Cloud (e.g. Filipino/Tagalog)
+  let quranComTexts: string[] | null = null;
+  if (selectedEdition.source === 'qurancom' && selectedEdition.resourceId) {
+    try {
+      const qcUrl = `https://api.quran.com/api/v4/quran/translations/${selectedEdition.resourceId}?chapter_number=${surahNumber}`;
+      const qcRes = await fetchWithTimeout(qcUrl, 12000);
+      if (qcRes.ok) {
+        const qcJson = await qcRes.json();
+        const rows = Array.isArray(qcJson?.translations) ? qcJson.translations : [];
+        if (rows.length === arText.ayahs.length) {
+          quranComTexts = rows.map((r: { text?: unknown }) =>
+            String(typeof r.text === 'string' ? r.text.replace(/<[^>]+>/g, '') : '')
+          );
+        }
+      }
+    } catch {
+      // Fall back to English if Quran.com is unreachable
+    }
+  }
+
   const ayahs: QuranAyahItem[] = arText.ayahs.map((a, idx) => {
     const globalNum = Number(a.number ?? 1);
-    const arNode = arAud?.ayahs?.[idx];
-    const urNode = urAud?.ayahs?.[idx];
-    const enNode = enAud?.ayahs?.[idx];
+    const numberInSurah = Number(a.numberInSurah ?? idx + 1);
+    const audioTracks: Record<string, string> = {};
+    for (const voice of VOICE_OPTIONS) {
+      if (voice.kind === 'surah') continue;
+      const node = voice.editionId
+        ? findEd(voice.editionId)?.ayahs?.[idx]
+        : undefined;
+      audioTracks[voice.id] =
+        node?.audio || buildVerseAudioUrl(voice, surahNumber, numberInSurah, globalNum);
+    }
+    const primary = findEd('ar.alafasy')?.ayahs?.[idx];
+    const urNode = findEd('ur.khan')?.ayahs?.[idx];
+    const enNode = findEd('en.walk')?.ayahs?.[idx];
+    const translationText =
+      quranComTexts?.[idx] ??
+      selectedText?.ayahs?.[idx]?.text ??
+      enText?.ayahs?.[idx]?.text ??
+      '';
+
     return {
       number: globalNum,
-      numberInSurah: Number(a.numberInSurah ?? idx + 1),
+      numberInSurah,
       arabic: String(a.text ?? ''),
       english: String(enText?.ayahs?.[idx]?.text ?? ''),
       urdu: String(urText?.ayahs?.[idx]?.text ?? ''),
+      translationText,
+      audioTracks,
       audioAr:
-        arNode?.audio ||
+        primary?.audio ||
         `https://cdn.islamic.network/quran/audio/128/ar.alafasy/${globalNum}.mp3`,
-      audioArAlt: arNode?.audioSecondary?.[0],
+      audioArAlt: primary?.audioSecondary?.[0],
       audioUr:
         urNode?.audio ||
         `https://cdn.islamic.network/quran/audio/64/ur.khan/${globalNum}.mp3`,
@@ -413,6 +481,13 @@ export async function fetchSurahWithAudio(
     };
   });
 
+  const spokenSurahAudio: Record<string, string> = {};
+  for (const voice of VOICE_OPTIONS) {
+    if (voice.kind !== 'surah') continue;
+    const audioUrl = buildSurahSpokenAudioUrl(voice, surahNumber);
+    if (audioUrl) spokenSurahAudio[voice.id] = audioUrl;
+  }
+
   const result: SurahBundle = {
     meta: {
       number: Number(arText.number ?? surahNumber),
@@ -423,6 +498,7 @@ export async function fetchSurahWithAudio(
       revelationType: String(arText.revelationType ?? ''),
     },
     ayahs,
+    spokenSurahAudio,
   };
 
   // Cache for offline reading; evict older cached Surahs if quota is tight

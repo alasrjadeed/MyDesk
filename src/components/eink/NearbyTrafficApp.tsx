@@ -13,8 +13,15 @@ import {
 } from 'lucide-react';
 import { TRANSLATIONS } from '../../data/i18n';
 import { PRESET_LOCATIONS } from '../../data/presets';
+import {
+  detectRegion,
+  getRegionDeals,
+  regionLabel,
+  type LocalDeal,
+} from '../../data/nearbyDeals';
 import type { AppLanguage, LocationConfig, SavedDeal } from '../../types';
 import { reverseGeocodeCity } from '../../utils/freeApis';
+import { MapView } from './MapView';
 
 type LiveDeal = {
   id: string;
@@ -54,10 +61,6 @@ function estimateUtcOffsetHours(lng: number): number {
   return Math.max(-12, Math.min(14, Math.round(lng / 15)));
 }
 
-function buildStaticMapUrl(lat: number, lon: number, zoom: number): string {
-  const size = '900x420';
-  return `https://staticmap.openstreetmap.de/staticmap.php?center=${lat.toFixed(5)},${lon.toFixed(5)}&zoom=${zoom}&size=${size}&maptype=mapnik&markers=${lat.toFixed(5)},${lon.toFixed(5)},red-pushpin`;
-}
 
 export function NearbyTrafficApp({
   location,
@@ -93,6 +96,12 @@ export function NearbyTrafficApp({
   const [liveDealsStatus, setLiveDealsStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [dealQuery, setDealQuery] = useState('');
   const [dealScope, setDealScope] = useState<'nearby' | 'all'>('nearby');
+  const [mapFocus, setMapFocus] = useState<{
+    lat: number;
+    lon: number;
+    label: string;
+  } | null>(null);
+  const mainMapRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -118,6 +127,7 @@ export function NearbyTrafficApp({
     setLon(location.lon);
     setLabelName(location.city);
     setLabelCountry(location.country);
+    setMapFocus(null);
   }, [location.lat, location.lon, location.city, location.country]);
 
   useEffect(() => {
@@ -302,25 +312,53 @@ export function NearbyTrafficApp({
     setDealValidUntil('');
   };
 
-  const locationHints = useMemo(() => {
-    const raw = `${labelName} ${labelCountry} ${location.city} ${location.country}`.toLowerCase();
-    return raw.split(/[^a-z0-9]+/).filter((w) => w.length > 2 && !['the','and','city','area','location','my'].includes(w));
-  }, [labelName, labelCountry, location.city, location.country]);
+  const region = useMemo(
+    () =>
+      detectRegion(
+        `${labelName} ${labelCountry} ${location.city} ${location.country}`,
+        lat,
+        lon
+      ),
+    [labelName, labelCountry, location.city, location.country, lat, lon]
+  );
 
-  const filteredLiveDeals = useMemo(() => {
+  const regionDeals = useMemo(
+    () =>
+      getRegionDeals(
+        region,
+        labelName === 'My Location' ? '' : labelName,
+        labelCountry,
+        lat,
+        lon
+      ),
+    [region, labelName, labelCountry, lat, lon]
+  );
+
+  const matchesDealQuery = (haystack: string, q: string) =>
+    !q || haystack.toLowerCase().includes(q);
+
+  const filteredRegionDeals = useMemo(() => {
     const q = dealQuery.trim().toLowerCase();
-    return liveDeals.filter((d) => {
-      const hay = `${d.name ?? ''} ${d.brand ?? ''} ${d.store ?? ''} ${d.category ?? ''}`.toLowerCase();
-      if (q && !hay.includes(q)) return false;
-      if (dealScope === 'all') return true;
-      const inBahrainContext = /bahrain|manama|riffa|muharraq|isa|hamad|sitra|budaiya|hoora|juffair|seef|amwaj|gulf|gcc/.test(locationHints.join(' '));
-      if (inBahrainContext) return true;
-      return locationHints.some((h) => hay.includes(h));
-    }).slice(0, 24);
-  }, [liveDeals, dealQuery, dealScope, locationHints]);
+    return regionDeals.filter((d) =>
+      matchesDealQuery(`${d.name} ${d.store} ${d.category} ${d.area}`, q)
+    );
+  }, [regionDeals, dealQuery]);
+
+  const filteredFeedDeals = useMemo(() => {
+    if (dealScope === 'nearby' && region !== 'bahrain') return [];
+    const q = dealQuery.trim().toLowerCase();
+    return liveDeals.filter((d) =>
+      matchesDealQuery(`${d.name ?? ''} ${d.brand ?? ''} ${d.store ?? ''} ${d.category ?? ''}`, q)
+    );
+  }, [liveDeals, dealQuery, dealScope, region]);
+
+  const showDealOnMap = (deal: LocalDeal) => {
+    setMapFocus({ lat: deal.lat, lon: deal.lon, label: deal.store });
+    setZoomLevel(14);
+    mainMapRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
 
   const liveTrafficUrl = `https://www.google.com/maps/@${lat.toFixed(5)},${lon.toFixed(5)},13z/data=!5m1!1e1`;
-  const osmFullUrl = `https://www.openstreetmap.org/?mlat=${lat.toFixed(5)}&mlon=${lon.toFixed(5)}#map=14/${lat.toFixed(5)}/${lon.toFixed(5)}`;
 
   const categoryMapsUrl = (query: string) =>
     `https://www.google.com/maps/search/${encodeURIComponent(query)}/@${lat.toFixed(5)},${lon.toFixed(5)},14z`;
@@ -431,30 +469,16 @@ export function NearbyTrafficApp({
         )}
       </div>
 
-      {/* Zero-Key Static OpenStreetMap / Offline Card (no WebGL) */}
-      <div className="space-y-2">
+      {/* Active Google Map (with WebGL-free raster OSM fallback) */}
+      <div ref={mainMapRef} className="space-y-2">
         {isOnline ? (
-          <div className="relative rounded-xl border-2 border-[var(--ink-border)] overflow-hidden w-full bg-[var(--ink-surface)]">
-            <img
-              src={buildStaticMapUrl(lat, lon, zoomLevel)}
-              alt={`Map of ${labelName}`}
-              className="w-full h-[260px] sm:h-[360px] object-cover bg-[var(--ink-surface)]"
-              loading="lazy"
-              referrerPolicy="no-referrer"
-              onError={(e) => {
-                const el = e.currentTarget;
-                el.style.display = 'none';
-                el.parentElement?.querySelector('[data-map-fallback]')?.classList.remove('hidden');
-              }}
-            />
-            <div data-map-fallback className="hidden p-6 text-center text-sm text-[var(--ink-muted)]">
-              <p className="font-medium text-[var(--ink-text)]">Map preview unavailable</p>
-              <p className="mt-1">Use “{t.openInMaps}” to open the live map.</p>
-            </div>
-            <div className="absolute bottom-2 left-2 rounded-md bg-[var(--ink-paper)]/95 border border-[var(--ink-hairline)] px-2 py-1 text-[11px] font-medium">
-              {labelName} · {lat.toFixed(4)}, {lon.toFixed(4)}
-            </div>
-          </div>
+          <MapView
+            lat={mapFocus?.lat ?? lat}
+            lon={mapFocus?.lon ?? lon}
+            zoom={zoomLevel}
+            label={mapFocus?.label ?? labelName}
+            onZoomChange={setZoomLevel}
+          />
         ) : (
           <div className="ink-panel p-6 flex flex-col items-center justify-center text-center gap-2 min-h-[200px]">
             <WifiOff className="h-8 w-8 text-[var(--ink-muted)]" />
@@ -466,34 +490,6 @@ export function NearbyTrafficApp({
             </p>
           </div>
         )}
-
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--ink-muted)]">
-          <span>No API key · Static map (works on all devices, no WebGL)</span>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setZoomLevel((z) => Math.min(18, z + 1))}
-              className="ink-btn px-2.5 py-1 text-xs font-medium"
-            >
-              Zoom +
-            </button>
-            <button
-              type="button"
-              onClick={() => setZoomLevel((z) => Math.max(3, z - 1))}
-              className="ink-btn px-2.5 py-1 text-xs font-medium"
-            >
-              Zoom -
-            </button>
-            <a
-              href={osmFullUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="underline font-medium inline-flex items-center gap-1"
-            >
-              {t.openInMaps} <ExternalLink className="h-3 w-3" />
-            </a>
-          </div>
-        </div>
       </div>
 
       {/* Nearby Store Categories (Direct Key-Free Links) */}
@@ -535,7 +531,7 @@ export function NearbyTrafficApp({
         </div>
       </section>
 
-      {/* Live Nearby Deals (from bundled feed) + saved deals */}
+      {/* Location-aware Deals & Promotions with active mini Google Map */}
       <section className="space-y-4 border-t-2 border-[var(--ink-border)] pt-5">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
@@ -544,7 +540,8 @@ export function NearbyTrafficApp({
               <span>{t.dealsPromos}</span>
             </h2>
             <p className="text-xs text-[var(--ink-muted)] mt-1">
-              Live weekly offers (Bahrain feed) + your saved local deals. Open a deal to see details/source.
+              Showing <strong>{region === 'other' ? 'nearby' : regionLabel(region)}</strong> malls, stores &amp; offers for{' '}
+              <strong>{labelName}</strong>. Change location above or sync to desk to update deals automatically.
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -553,45 +550,118 @@ export function NearbyTrafficApp({
           </div>
         </div>
 
+        {isOnline ? (
+          <MapView
+            lat={mapFocus?.lat ?? lat}
+            lon={mapFocus?.lon ?? lon}
+            zoom={zoomLevel}
+            label={mapFocus?.label ?? labelName}
+            compact
+            onZoomChange={setZoomLevel}
+          />
+        ) : (
+          <div className="ink-panel p-4 text-xs text-[var(--ink-muted)]">
+            Offline: map is hidden. Saved deals below still work without internet.
+          </div>
+        )}
+
         <div className="flex flex-wrap gap-2 items-center">
           <input
             type="search"
             value={dealQuery}
             onChange={(e) => setDealQuery(e.target.value)}
-            placeholder={`Search deals near ${labelName}…`}
+            placeholder={`Search malls, stores & deals near ${labelName}…`}
             className="ink-input min-h-[42px] px-3 text-sm flex-1 min-w-[220px]"
           />
           <span className="text-xs text-[var(--ink-muted)]">
-            {liveDealsStatus === 'loading' ? 'Loading deals…' : liveDealsStatus === 'error' ? 'Deals feed unavailable (saved deals still work).' : `${filteredLiveDeals.length} offers`}
+            {liveDealsStatus === 'loading'
+              ? 'Loading deals…'
+              : `${filteredRegionDeals.length + filteredFeedDeals.length} places & offers`}
           </span>
         </div>
 
-        {filteredLiveDeals.length > 0 && (
+        {filteredRegionDeals.length > 0 && (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {filteredLiveDeals.map((deal) => (
-              <a
+            {filteredRegionDeals.map((deal) => (
+              <div
                 key={deal.id}
-                href={deal.url || '#'}
-                target={deal.url ? '_blank' : undefined}
-                rel={deal.url ? 'noopener noreferrer' : undefined}
-                className="ink-tile p-3.5 flex items-start gap-3 hover:bg-[var(--ink-surface)] transition-colors"
+                className="ink-tile p-3.5 flex flex-col justify-between gap-2.5 hover:bg-[var(--ink-surface)] transition-colors"
               >
-                {deal.image ? (
-                  <img src={deal.image} alt="" loading="lazy" className="h-14 w-14 rounded-md object-cover border border-[var(--ink-hairline)] shrink-0 bg-[var(--ink-paper)]" />
-                ) : (
-                  <div className="h-14 w-14 rounded-md border border-[var(--ink-hairline)] bg-[var(--ink-surface)] shrink-0" />
-                )}
-                <div className="min-w-0 flex-1 space-y-1">
+                <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-display font-bold text-sm leading-tight">{deal.name}</span>
-                    {deal.priceBhd ? <span className="rounded-md bg-[var(--ink-invert-bg)] px-2 py-0.5 font-mono text-[11px] font-bold text-[var(--ink-invert-text)]">{deal.priceBhd} BHD</span> : null}
+                    <span className="rounded-md bg-[var(--ink-surface)] border border-[var(--ink-hairline)] px-1.5 py-0.5 text-[10px] font-medium">
+                      {deal.category}
+                    </span>
                   </div>
-                  <p className="text-xs text-[var(--ink-muted)] truncate">{deal.store || deal.brand || deal.category || 'Offer'}{deal.validTo ? ` · until ${new Date(deal.validTo).toLocaleDateString()}` : ''}</p>
-                  <p className="text-[11px] text-[var(--ink-muted)]">Source: {deal.source || 'feed'} · tap to open</p>
+                  <p className="text-xs text-[var(--ink-muted)] truncate">
+                    {deal.area} · {deal.source}
+                  </p>
                 </div>
-                <ExternalLink className="h-4 w-4 text-[var(--ink-muted)] shrink-0 mt-0.5" />
-              </a>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => showDealOnMap(deal)}
+                    className="ink-btn inline-flex min-h-[34px] items-center gap-1.5 px-2.5 text-xs font-medium"
+                  >
+                    <MapPin className="h-3.5 w-3.5" />
+                    <span>Show on map</span>
+                  </button>
+                  <a
+                    href={deal.dealUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="ink-btn inline-flex min-h-[34px] items-center gap-1.5 px-2.5 text-xs font-medium"
+                  >
+                    <Tag className="h-3.5 w-3.5" />
+                    <span>{t.searchOffers}</span>
+                  </a>
+                  <a
+                    href={deal.mapUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="ink-btn inline-flex min-h-[34px] items-center gap-1.5 px-2.5 text-xs font-medium"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" />
+                    <span>{t.openInMaps}</span>
+                  </a>
+                </div>
+              </div>
             ))}
+          </div>
+        )}
+
+        {filteredFeedDeals.length > 0 && (
+          <div className="space-y-2">
+            <h3 className="font-display text-sm font-bold text-[var(--ink-muted)]">
+              Bahrain weekly flyer offers ({filteredFeedDeals.length})
+            </h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {filteredFeedDeals.map((deal) => (
+                <a
+                  key={deal.id}
+                  href={deal.url || '#'}
+                  target={deal.url ? '_blank' : undefined}
+                  rel={deal.url ? 'noopener noreferrer' : undefined}
+                  className="ink-tile p-3.5 flex items-start gap-3 hover:bg-[var(--ink-surface)] transition-colors"
+                >
+                  {deal.image ? (
+                    <img src={deal.image} alt="" loading="lazy" className="h-14 w-14 rounded-md object-cover border border-[var(--ink-hairline)] shrink-0 bg-[var(--ink-paper)]" />
+                  ) : (
+                    <div className="h-14 w-14 rounded-md border border-[var(--ink-hairline)] bg-[var(--ink-surface)] shrink-0" />
+                  )}
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-display font-bold text-sm leading-tight">{deal.name}</span>
+                      {deal.priceBhd ? <span className="rounded-md bg-[var(--ink-invert-bg)] px-2 py-0.5 font-mono text-[11px] font-bold text-[var(--ink-invert-text)]">{deal.priceBhd} BHD</span> : null}
+                    </div>
+                    <p className="text-xs text-[var(--ink-muted)] truncate">{deal.store || deal.brand || deal.category || 'Offer'}{deal.validTo ? ` · until ${new Date(deal.validTo).toLocaleDateString()}` : ''}</p>
+                    <p className="text-[11px] text-[var(--ink-muted)]">Source: {deal.source || 'feed'} · tap to open</p>
+                  </div>
+                  <ExternalLink className="h-4 w-4 text-[var(--ink-muted)] shrink-0 mt-0.5" />
+                </a>
+              ))}
+            </div>
           </div>
         )}
 

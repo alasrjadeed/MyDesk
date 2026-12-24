@@ -24,6 +24,7 @@ import { HomeScreen } from './components/eink/HomeScreen';
 import { ICalApp } from './components/eink/ICalApp';
 import { IslamicCalendarApp } from './components/eink/IslamicCalendarApp';
 import { NearbyTrafficApp } from './components/eink/NearbyTrafficApp';
+import { rememberUrduAudioChoice } from './utils/quranPrefs';
 import { NotesApp } from './components/eink/NotesApp';
 import { PrayerTimesApp } from './components/eink/PrayerTimesApp';
 import { QuranApp } from './components/eink/QuranApp';
@@ -708,9 +709,10 @@ export default function App() {
               <QuranApp
                 language={store.settings.language}
                 urduTranslation={store.settings.urduTranslation}
-                onChangeUrduTranslation={(id) =>
-                  updateSettings({ urduTranslation: id })
-                }
+                onChangeUrduTranslation={(id) => {
+                  updateSettings({ urduTranslation: id });
+                  rememberUrduAudioChoice();
+                }}
               />
             )}
 

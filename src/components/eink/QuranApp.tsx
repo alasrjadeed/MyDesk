@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BookOpen,
+  MoreVertical,
   Pause,
   Play,
+  Repeat,
   Search,
   SkipBack,
   SkipForward,
@@ -19,6 +21,16 @@ import {
   type SurahBundle,
   type SurahMeta,
 } from '../../utils/freeApis';
+import {
+  TRANSLATION_LANGUAGES,
+  VOICE_PAIRS,
+  buildVerseAudioUrl,
+  getTextEdition,
+  getTextLanguage,
+  getVoice,
+  getVoicePair,
+} from '../../utils/quranLanguages';
+import { loadQuranPrefs, saveQuranPrefs } from '../../utils/quranPrefs';
 
 interface QuranAppProps {
   language: AppLanguage;
@@ -26,24 +38,20 @@ interface QuranAppProps {
   onChangeUrduTranslation: (id: UrduTranslationId) => void;
 }
 
-type AudioMode = 'ar-ur' | 'ar-en' | 'ar' | 'ur' | 'en';
-type TrackLang = 'ar' | 'ur' | 'en';
-
 const LAST_SURAH_KEY = 'arooj_last_surah_v1';
 
-const AUDIO_MODES: { id: AudioMode; label: string; tracks: TrackLang[] }[] = [
-  { id: 'ar-ur', label: 'Arabic + Urdu', tracks: ['ar', 'ur'] },
-  { id: 'ar-en', label: 'Arabic + English', tracks: ['ar', 'en'] },
-  { id: 'ar', label: 'Arabic Only', tracks: ['ar'] },
-  { id: 'ur', label: 'Urdu Audio', tracks: ['ur'] },
-  { id: 'en', label: 'English Audio', tracks: ['en'] },
+const QUICK_PAIRS = [
+  { id: 'ar.alafasy+en.walk', label: 'English (Default)' },
+  { id: 'ar.alafasy+ur.khan', label: 'Urdu' },
+  { id: 'ar.alafasy+archive.bn', label: 'Bengali' },
+  { id: 'ar.alafasy+archive.fil', label: 'Filipino' },
+  { id: 'every.ghamadi+zh.chinese', label: 'Chinese' },
+  { id: 'ar-alafasy-only', label: 'Arabic Only' },
 ];
 
-const TRACK_LABELS: Record<TrackLang, string> = {
-  ar: 'Arabic (Alafasy)',
-  ur: 'Urdu (Shamshad Ali Khan)',
-  en: 'English (Ibrahim Walk)',
-};
+function voiceLabel(voiceId: string): string {
+  return getVoice(voiceId)?.label ?? voiceId;
+}
 
 export function QuranApp({
   language,
@@ -67,21 +75,24 @@ export function QuranApp({
   const [loadingBundle, setLoadingBundle] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const [audioMode, setAudioMode] = useState<AudioMode>(() =>
-    language === 'en' ? 'ar-en' : 'ar-ur'
+  const [initialPrefs] = useState(loadQuranPrefs);
+  const [voicePairId, setVoicePairId] = useState(initialPrefs.voicePairId);
+  const [textLanguage, setTextLanguage] = useState(initialPrefs.textLanguage);
+  const [textEdition, setTextEdition] = useState(initialPrefs.textEdition);
+  const [showTranslationText, setShowTranslationText] = useState(
+    initialPrefs.showTranslationText
   );
-  const [showUrduText, setShowUrduText] = useState(true);
-  const [showEnglishText, setShowEnglishText] = useState(true);
-  const [autoAdvance, setAutoAdvance] = useState<boolean>(() => {
-    try {
-      return window.localStorage.getItem('arooj_quran_autonext_v1') !== 'false';
-    } catch {
-      return true;
-    }
-  });
+  const [autoAdvance, setAutoAdvance] = useState(initialPrefs.autoAdvance);
+  const [continueAllSurahs, setContinueAllSurahs] = useState(
+    initialPrefs.continueAllSurahs
+  );
+  const [ayahMenuIdx, setAyahMenuIdx] = useState<number | null>(null);
+  const prevUrduTranslationRef = useRef(urduTranslation);
 
   const [activeAyahIdx, setActiveAyahIdx] = useState(0);
-  const [activeTrack, setActiveTrack] = useState<TrackLang>('ar');
+  const [activeTrack, setActiveTrack] = useState<string>(
+    getVoicePair(initialPrefs.voicePairId).tracks[0]
+  );
   const [isPlaying, setIsPlaying] = useState(false);
   const [audioError, setAudioError] = useState<string | null>(null);
 
@@ -90,33 +101,54 @@ export function QuranApp({
   const usedFallbackRef = useRef(false);
   const shouldPlayRef = useRef(false);
   const isTransitioningRef = useRef(false);
+  const singleAyahRef = useRef(false);
+  const pendingAutoPlayRef = useRef(false);
   const ayahRefs = useRef<Record<number, HTMLDivElement | null>>({});
 
   // Fresh refs so audio event handlers never read stale closures
   const bundleRef = useRef<SurahBundle | null>(null);
   const activeAyahIdxRef = useRef(0);
-  const activeTrackRef = useRef<TrackLang>('ar');
+  const activeTrackRef = useRef<string>(activeTrack);
   const autoAdvanceRef = useRef(autoAdvance);
-  const audioModeRef = useRef<AudioMode>(audioMode);
+  const continueAllSurahsRef = useRef(continueAllSurahs);
+  const voicePairIdRef = useRef(voicePairId);
 
   bundleRef.current = bundle;
   activeAyahIdxRef.current = activeAyahIdx;
   activeTrackRef.current = activeTrack;
   autoAdvanceRef.current = autoAdvance;
-  audioModeRef.current = audioMode;
+  continueAllSurahsRef.current = continueAllSurahs;
+  voicePairIdRef.current = voicePairId;
 
   useEffect(() => {
-    try {
-      window.localStorage.setItem('arooj_quran_autonext_v1', String(autoAdvance));
-    } catch {
-      // Ignore storage errors
-    }
-  }, [autoAdvance]);
+    saveQuranPrefs({
+      voicePairId,
+      textLanguage,
+      textEdition,
+      showTranslationText,
+      autoAdvance,
+      continueAllSurahs,
+    });
+  }, [voicePairId, textLanguage, textEdition, showTranslationText, autoAdvance, continueAllSurahs]);
 
-  const modeConfig = useMemo(
-    () => AUDIO_MODES.find((m) => m.id === audioMode) ?? AUDIO_MODES[0],
-    [audioMode]
-  );
+  const voicePair = useMemo(() => getVoicePair(voicePairId), [voicePairId]);
+  const textLang = useMemo(() => getTextLanguage(textLanguage), [textLanguage]);
+  const selectedEdition = useMemo(() => getTextEdition(textEdition), [textEdition]);
+
+  // Explicit Urdu translator selection in Settings also switches playback to Urdu
+  useEffect(() => {
+    if (prevUrduTranslationRef.current !== urduTranslation) {
+      prevUrduTranslationRef.current = urduTranslation;
+      setVoicePairId('ar.alafasy+ur.khan');
+      setTextLanguage('ur');
+      setTextEdition(
+        getTextLanguage('ur').editions.some((e) => e.id === urduTranslation)
+          ? urduTranslation
+          : 'ur.jawadi'
+      );
+      setShowTranslationText(true);
+    }
+  }, [urduTranslation]);
 
   // Load 114 Surah index
   useEffect(() => {
@@ -150,8 +182,7 @@ export function QuranApp({
     if (audioRef.current) {
       audioRef.current.removeAttribute('src');
     }
-    const firstTrack = (AUDIO_MODES.find((m) => m.id === audioModeRef.current) ?? AUDIO_MODES[0])
-      .tracks[0];
+    const firstTrack = getVoicePair(voicePairIdRef.current).tracks[0];
     setActiveAyahIdx(0);
     setActiveTrack(firstTrack);
     activeAyahIdxRef.current = 0;
@@ -163,7 +194,7 @@ export function QuranApp({
       // Ignore storage quota issues
     }
 
-    fetchSurahWithAudio(selectedSurahNum, urduTranslation)
+    fetchSurahWithAudio(selectedSurahNum, textEdition)
       .then((data) => {
         if (active) setBundle(data);
       })
@@ -180,35 +211,47 @@ export function QuranApp({
     return () => {
       active = false;
     };
-  }, [selectedSurahNum, urduTranslation]);
+  }, [selectedSurahNum, textEdition]);
 
   const activeAyah: QuranAyahItem | null = bundle?.ayahs[activeAyahIdx] ?? null;
 
   const getTrackUrl = useCallback(
-    (ayah: QuranAyahItem, track: TrackLang, useAlt = false): string => {
-      if (track === 'ar') return useAlt && ayah.audioArAlt ? ayah.audioArAlt : ayah.audioAr;
-      if (track === 'ur') return useAlt && ayah.audioUrAlt ? ayah.audioUrAlt : ayah.audioUr;
-      return useAlt && ayah.audioEnAlt ? ayah.audioEnAlt : ayah.audioEn;
+    (ayah: QuranAyahItem, voiceId: string, useAlt = false): string => {
+      if (useAlt) {
+        if (voiceId === 'ar.alafasy' && ayah.audioArAlt) return ayah.audioArAlt;
+        if (voiceId === 'ur.khan' && ayah.audioUrAlt) return ayah.audioUrAlt;
+        if (voiceId === 'en.walk' && ayah.audioEnAlt) return ayah.audioEnAlt;
+      }
+      if (ayah.audioTracks[voiceId]) return ayah.audioTracks[voiceId];
+      const voice = getVoice(voiceId);
+      if (!voice) return '';
+      return buildVerseAudioUrl(voice, selectedSurahNum, ayah.numberInSurah, ayah.number);
     },
-    []
+    [selectedSurahNum]
   );
 
   const getNextStep = useCallback(
     (
       curBundle: SurahBundle | null,
       curIdx: number,
-      curTrack: TrackLang,
-      modeId: AudioMode,
-      advance: boolean
-    ): { idx: number; track: TrackLang } | null => {
+      curTrack: string,
+      pairId: string,
+      allowAdvance: boolean
+    ): { idx: number; track: string } | null => {
       if (!curBundle) return null;
-      const tracks = (AUDIO_MODES.find((m) => m.id === modeId) ?? AUDIO_MODES[0]).tracks;
-      const pos = tracks.indexOf(curTrack);
-      if (pos !== -1 && pos < tracks.length - 1) {
-        return { idx: curIdx, track: tracks[pos + 1] };
+      const pair = getVoicePair(pairId);
+      const verseTracks = pair.tracks.filter((id) => getVoice(id)?.kind !== 'surah');
+      const spokenTrack = pair.tracks.find((id) => getVoice(id)?.kind === 'surah');
+      const pos = verseTracks.indexOf(curTrack);
+      if (pos !== -1 && pos < verseTracks.length - 1) {
+        return { idx: curIdx, track: verseTracks[pos + 1] };
       }
-      if (advance && curIdx < curBundle.ayahs.length - 1) {
-        return { idx: curIdx + 1, track: tracks[0] };
+      if (!allowAdvance) return null;
+      if (curIdx < curBundle.ayahs.length - 1) {
+        return { idx: curIdx + 1, track: verseTracks[0] ?? pair.tracks[0] };
+      }
+      if (spokenTrack && curBundle.spokenSurahAudio[spokenTrack]) {
+        return { idx: curIdx, track: spokenTrack };
       }
       return null;
     },
@@ -216,18 +259,22 @@ export function QuranApp({
   );
 
   const preloadNextTrack = useCallback(
-    (idx: number, track: TrackLang) => {
+    (idx: number, track: string) => {
       const next = getNextStep(
         bundleRef.current,
         idx,
         track,
-        audioModeRef.current,
-        autoAdvanceRef.current
+        voicePairIdRef.current,
+        autoAdvanceRef.current && !singleAyahRef.current
       );
-      if (!next || !bundleRef.current) return;
-      const nextAyah = bundleRef.current.ayahs[next.idx];
-      if (!nextAyah) return;
-      const url = getTrackUrl(nextAyah, next.track, false);
+      const curBundle = bundleRef.current;
+      if (!next || !curBundle) return;
+      const url = getVoice(next.track)?.kind === 'surah'
+        ? curBundle.spokenSurahAudio[next.track]
+        : (() => {
+            const nextAyah = curBundle.ayahs[next.idx];
+            return nextAyah ? getTrackUrl(nextAyah, next.track, false) : '';
+          })();
       if (!url) return;
       if (!preloadRef.current) {
         preloadRef.current = new Audio();
@@ -240,17 +287,10 @@ export function QuranApp({
     [getNextStep, getTrackUrl]
   );
 
-  const startTrack = useCallback(
-    (idx: number, track: TrackLang, useAlt = false) => {
+  const playAudioUrl = useCallback(
+    (idx: number, track: string, url: string, useAlt = false) => {
       const el = audioRef.current;
-      const curBundle = bundleRef.current;
-      if (!el || !curBundle) return;
-      const targetAyah = curBundle.ayahs[idx];
-      if (!targetAyah) return;
-
-      const nextUrl = getTrackUrl(targetAyah, track, useAlt);
-      if (!nextUrl) return;
-
+      if (!el || !url) return;
       usedFallbackRef.current = useAlt;
       shouldPlayRef.current = true;
       isTransitioningRef.current = true;
@@ -261,8 +301,8 @@ export function QuranApp({
       setAudioError(null);
       setIsPlaying(true);
 
-      if (el.src !== nextUrl) {
-        el.src = nextUrl;
+      if (el.src !== url) {
+        el.src = url;
       } else {
         el.currentTime = 0;
       }
@@ -291,8 +331,48 @@ export function QuranApp({
         preloadNextTrack(idx, track);
       }
     },
-    [getTrackUrl, preloadNextTrack]
+    [preloadNextTrack]
   );
+
+  const startTrack = useCallback(
+    (idx: number, track: string, useAlt = false) => {
+      const curBundle = bundleRef.current;
+      if (!curBundle) return;
+      const voice = getVoice(track);
+      if (voice?.kind === 'surah') {
+        const url = curBundle.spokenSurahAudio[track];
+        if (url) {
+          playAudioUrl(idx, track, url, false);
+          return;
+        }
+        // Spoken surah translation unavailable for this Surah (e.g. Filipino > Surah 30):
+        // move straight to the next Surah when continuous playback is active.
+        if (autoAdvanceRef.current && continueAllSurahsRef.current && selectedSurahNum < 114) {
+          pendingAutoPlayRef.current = true;
+          setSelectedSurahNum((prev) => Math.min(114, prev + 1));
+          return;
+        }
+        setAudioError('Spoken translation audio is not available for this Surah.');
+        shouldPlayRef.current = false;
+        setIsPlaying(false);
+        return;
+      }
+      const targetAyah = curBundle.ayahs[idx];
+      if (!targetAyah) return;
+      const nextUrl = getTrackUrl(targetAyah, track, useAlt);
+      if (!nextUrl) return;
+      playAudioUrl(idx, track, nextUrl, useAlt);
+    },
+    [getTrackUrl, playAudioUrl, selectedSurahNum]
+  );
+
+  // Automatically start the next Surah when continuous playback crosses a Surah boundary
+  useEffect(() => {
+    if (!bundle || !pendingAutoPlayRef.current) return;
+    pendingAutoPlayRef.current = false;
+    const firstTrack = getVoicePair(voicePairIdRef.current).tracks[0];
+    startTrack(0, firstTrack, false);
+  }, [bundle, startTrack]);
 
   // Clean up audio elements on unmount
   useEffect(() => {
@@ -328,15 +408,14 @@ export function QuranApp({
       el.pause();
       setIsPlaying(false);
     } else {
-      const targetTrack = modeConfig.tracks.includes(activeTrackRef.current)
+      const available = voicePair.tracks;
+      const targetTrack = available.includes(activeTrackRef.current)
         ? activeTrackRef.current
-        : modeConfig.tracks[0];
-      // Resume if already loaded on the same track & not ended
-      if (
-        el.src === getTrackUrl(activeAyah, targetTrack, usedFallbackRef.current) &&
-        !el.ended &&
-        el.currentTime > 0
-      ) {
+        : available[0];
+      const expectedUrl = getVoice(targetTrack)?.kind === 'surah'
+        ? bundle?.spokenSurahAudio[targetTrack]
+        : getTrackUrl(activeAyah, targetTrack, usedFallbackRef.current);
+      if (expectedUrl && el.src === expectedUrl && !el.ended && el.currentTime > 0) {
         shouldPlayRef.current = true;
         setIsPlaying(true);
         void el.play().catch((err: unknown) => {
@@ -352,82 +431,113 @@ export function QuranApp({
     }
   };
 
-  const playAyahAt = (idx: number) => {
+  const playAyahAt = (idx: number, single = false) => {
     const curBundle = bundleRef.current;
     if (!curBundle) return;
     const clamped = Math.max(0, Math.min(curBundle.ayahs.length - 1, idx));
-    const tracks = (AUDIO_MODES.find((m) => m.id === audioModeRef.current) ?? AUDIO_MODES[0])
-      .tracks;
-    startTrack(clamped, tracks[0], false);
+    const firstTrack = getVoicePair(voicePairIdRef.current).tracks[0];
+    singleAyahRef.current = single;
+    setAyahMenuIdx(null);
+    startTrack(clamped, firstTrack, false);
   };
 
   const handleEnded = useCallback(() => {
+    const curBundle = bundleRef.current;
     const next = getNextStep(
-      bundleRef.current,
+      curBundle,
       activeAyahIdxRef.current,
       activeTrackRef.current,
-      audioModeRef.current,
-      autoAdvanceRef.current
+      voicePairIdRef.current,
+      autoAdvanceRef.current && !singleAyahRef.current
     );
     if (next) {
       startTrack(next.idx, next.track, false);
-    } else {
+      return;
+    }
+    if (singleAyahRef.current || !autoAdvanceRef.current) {
+      singleAyahRef.current = false;
       shouldPlayRef.current = false;
       isTransitioningRef.current = false;
       setIsPlaying(false);
+      return;
     }
-  }, [getNextStep, startTrack]);
+    if (continueAllSurahsRef.current && selectedSurahNum < 114) {
+      pendingAutoPlayRef.current = true;
+      singleAyahRef.current = false;
+      setSelectedSurahNum((prev) => Math.min(114, prev + 1));
+      return;
+    }
+    shouldPlayRef.current = false;
+    isTransitioningRef.current = false;
+    setIsPlaying(false);
+  }, [getNextStep, selectedSurahNum, startTrack]);
 
   const handleAudioError = useCallback(() => {
     const curBundle = bundleRef.current;
     const curAyah = curBundle?.ayahs[activeAyahIdxRef.current];
+    const curTrack = activeTrackRef.current;
     if (!curBundle || !curAyah) return;
 
-    if (!usedFallbackRef.current) {
-      const altUrl = getTrackUrl(curAyah, activeTrackRef.current, true);
+    if (!usedFallbackRef.current && getVoice(curTrack)?.kind !== 'surah') {
+      const altUrl =
+        curTrack === 'ar.alafasy'
+          ? curAyah.audioArAlt
+          : curTrack === 'ur.khan'
+            ? curAyah.audioUrAlt
+            : curTrack === 'en.walk'
+              ? curAyah.audioEnAlt
+              : undefined;
       if (altUrl && altUrl !== audioRef.current?.src) {
-        startTrack(activeAyahIdxRef.current, activeTrackRef.current, true);
+        startTrack(activeAyahIdxRef.current, curTrack, true);
         return;
       }
     }
 
-    // If a track fails, try advancing automatically when Auto-next is enabled
     const next = shouldPlayRef.current
       ? getNextStep(
           curBundle,
           activeAyahIdxRef.current,
-          activeTrackRef.current,
-          audioModeRef.current,
-          autoAdvanceRef.current
+          curTrack,
+          voicePairIdRef.current,
+          autoAdvanceRef.current && !singleAyahRef.current
         )
       : null;
 
     if (next) {
-      setAudioError(
-        `Skipped unavailable ${TRACK_LABELS[activeTrackRef.current]} clip for Ayah ${curAyah.numberInSurah}.`
-      );
+      setAudioError(`Skipped unavailable ${voiceLabel(curTrack)} clip for Ayah ${curAyah.numberInSurah}.`);
       startTrack(next.idx, next.track, false);
       return;
     }
 
     setAudioError(
-      `Could not load ${TRACK_LABELS[activeTrackRef.current]} audio for Ayah ${curAyah.numberInSurah}.`
+      `Could not load ${voiceLabel(curTrack)} audio for Ayah ${curAyah.numberInSurah}.`
     );
     shouldPlayRef.current = false;
     isTransitioningRef.current = false;
     setIsPlaying(false);
-  }, [getNextStep, getTrackUrl, startTrack]);
+  }, [getNextStep, startTrack]);
 
-  const handleModeChange = (nextMode: AudioMode) => {
-    setAudioMode(nextMode);
-    audioModeRef.current = nextMode;
-    const nextConfig = AUDIO_MODES.find((m) => m.id === nextMode) ?? AUDIO_MODES[0];
+  const handlePairChange = (nextPairId: string) => {
+    const nextPair = getVoicePair(nextPairId);
+    setVoicePairId(nextPairId);
+    voicePairIdRef.current = nextPairId;
+    const lang = getTextLanguage(nextPair.lang);
+    setTextLanguage(lang.id);
+    setTextEdition(lang.defaultEdition);
+    setShowTranslationText(true);
     if (isPlaying || shouldPlayRef.current) {
-      startTrack(activeAyahIdxRef.current, nextConfig.tracks[0], false);
-    } else if (!nextConfig.tracks.includes(activeTrackRef.current)) {
-      activeTrackRef.current = nextConfig.tracks[0];
-      setActiveTrack(nextConfig.tracks[0]);
+      startTrack(activeAyahIdxRef.current, nextPair.tracks[0], false);
+    } else {
+      activeTrackRef.current = nextPair.tracks[0];
+      setActiveTrack(nextPair.tracks[0]);
     }
+  };
+
+  const handleLanguageChange = (nextLangId: string) => {
+    const lang = getTextLanguage(nextLangId);
+    setTextLanguage(lang.id);
+    setTextEdition(lang.defaultEdition);
+    setShowTranslationText(true);
   };
 
   const filteredSurahs = useMemo(() => {
@@ -528,15 +638,15 @@ export function QuranApp({
             )}
           </div>
 
-          {/* Audio Mode Chips */}
+          {/* Quick voice pairings */}
           <div className="flex flex-wrap gap-1.5">
-            {AUDIO_MODES.map((m) => {
-              const active = audioMode === m.id;
+            {QUICK_PAIRS.map((pair) => {
+              const active = voicePairId === pair.id;
               return (
                 <button
-                  key={m.id}
+                  key={pair.id}
                   type="button"
-                  onClick={() => handleModeChange(m.id)}
+                  onClick={() => handlePairChange(pair.id)}
                   data-tv-focusable="true"
                   className={`min-h-[34px] rounded-lg border-[1.5px] border-[var(--ink-border)] px-2.5 text-xs font-medium transition-colors ${
                     active
@@ -544,10 +654,62 @@ export function QuranApp({
                       : 'bg-[var(--ink-paper)] hover:bg-[var(--ink-surface)]'
                   }`}
                 >
-                  {m.label}
+                  {pair.label}
                 </button>
               );
             })}
+          </div>
+
+          {/* Full voice pairing & translation selectors */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div className="space-y-1">
+              <label htmlFor="quran-voice-pair" className="block text-xs font-medium">
+                Voice &amp; Recitation
+              </label>
+              <select
+                id="quran-voice-pair"
+                value={voicePairId}
+                onChange={(e) => handlePairChange(e.target.value)}
+                className="ink-input min-h-[38px] w-full px-2.5 text-xs"
+              >
+                {VOICE_PAIRS.map((pair) => (
+                  <option key={pair.id} value={pair.id}>
+                    {pair.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-1">
+              <label htmlFor="quran-text-lang" className="block text-xs font-medium">
+                Translation Language
+              </label>
+              <div className="flex gap-1.5">
+                <select
+                  id="quran-text-lang"
+                  value={textLanguage}
+                  onChange={(e) => handleLanguageChange(e.target.value)}
+                  className="ink-input min-h-[38px] flex-1 min-w-0 px-2.5 text-xs"
+                >
+                  {TRANSLATION_LANGUAGES.map((lang) => (
+                    <option key={lang.id} value={lang.id}>
+                      {lang.label}{lang.native ? ` · ${lang.native}` : ''}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  aria-label="Translation edition"
+                  value={textEdition}
+                  onChange={(e) => setTextEdition(e.target.value)}
+                  className="ink-input min-h-[38px] w-[44%] min-w-0 px-2 text-xs"
+                >
+                  {textLang.editions.map((ed) => (
+                    <option key={ed.id} value={ed.id}>
+                      {ed.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
           </div>
 
           {/* Playback Controls Row */}
@@ -587,44 +749,43 @@ export function QuranApp({
               <Volume2 className="h-4 w-4 shrink-0" />
               <span>
                 {activeAyah
-                  ? `Ayah ${activeAyah.numberInSurah}/${bundle?.ayahs.length ?? 0} · ${TRACK_LABELS[activeTrack]}`
+                  ? `Ayah ${activeAyah.numberInSurah}/${bundle?.ayahs.length ?? 0} · ${voiceLabel(activeTrack)}`
                   : 'Ready'}
               </span>
             </div>
           </div>
 
-          {/* Text Translation Toggles + Urdu Translator Selector */}
-          <div className="flex flex-wrap items-center justify-between gap-3 text-xs pt-0.5">
-            <div className="flex flex-wrap items-center gap-4">
-              <label className="inline-flex items-center gap-1.5 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={showUrduText}
-                  onChange={(e) => setShowUrduText(e.target.checked)}
-                />
-                <span>Show Urdu Text</span>
-              </label>
-              <label className="inline-flex items-center gap-1.5 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={showEnglishText}
-                  onChange={(e) => setShowEnglishText(e.target.checked)}
-                />
-                <span>Show English Text</span>
-              </label>
-              <label className="inline-flex items-center gap-1.5 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={autoAdvance}
-                  onChange={(e) => setAutoAdvance(e.target.checked)}
-                />
-                <span>Auto-next Ayah</span>
-              </label>
-            </div>
-
-            <div className="flex items-center gap-2">
+          {/* Text + Playback Toggles */}
+          <div className="flex flex-wrap items-center gap-4 text-xs pt-0.5">
+            <label className="inline-flex items-center gap-1.5 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={showTranslationText}
+                onChange={(e) => setShowTranslationText(e.target.checked)}
+              />
+              <span>Show {textLang.label} Text ({selectedEdition.label})</span>
+            </label>
+            <label className="inline-flex items-center gap-1.5 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={autoAdvance}
+                onChange={(e) => setAutoAdvance(e.target.checked)}
+              />
+              <span>Auto-next Ayah</span>
+            </label>
+            <label className="inline-flex items-center gap-1.5 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={continueAllSurahs}
+                onChange={(e) => setContinueAllSurahs(e.target.checked)}
+              />
+              <span className="inline-flex items-center gap-1">
+                <Repeat className="h-3 w-3" /> Continuous Quran
+              </span>
+            </label>
+            <div className="flex items-center gap-2 ms-auto">
               <label htmlFor="quran-urdu-tr" className="text-[var(--ink-muted)] shrink-0">
-                Urdu:
+                Urdu edition:
               </label>
               <select
                 id="quran-urdu-tr"
@@ -671,7 +832,7 @@ export function QuranApp({
         <div className="p-4 sm:p-5 space-y-3 overflow-y-auto max-h-[600px]">
           {loadingBundle ? (
             <p className="text-sm text-[var(--ink-muted)] py-8 text-center">
-              Loading Surah with Arabic, Urdu &amp; English translations…
+              Loading Surah with Arabic, {textLang.label} translation &amp; audio…
             </p>
           ) : error ? (
             <div className="space-y-3">
@@ -738,7 +899,49 @@ export function QuranApp({
                         </>
                       )}
                     </span>
+                    <button
+                      type="button"
+                      aria-label={`Options for Ayah ${ayah.numberInSurah}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setAyahMenuIdx((prev) => (prev === idx ? null : idx));
+                      }}
+                      className="ink-btn inline-flex h-7 w-7 items-center justify-center"
+                    >
+                      <MoreVertical className="h-3.5 w-3.5" />
+                    </button>
                   </div>
+
+                  {ayahMenuIdx === idx && (
+                    <div
+                      onClick={(e) => e.stopPropagation()}
+                      onKeyDown={(e) => e.stopPropagation()}
+                      className="flex flex-wrap gap-2 rounded-lg border border-[var(--ink-hairline)] bg-[var(--ink-surface)] p-2"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => playAyahAt(idx, true)}
+                        className="ink-btn min-h-[34px] px-2.5 text-xs font-medium"
+                      >
+                        Play this Ayah only
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => playAyahAt(idx, false)}
+                        className="ink-btn-primary min-h-[34px] px-2.5 text-xs font-medium"
+                      >
+                        Play from here (continuous)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => playAyahAt(idx + 1, true)}
+                        disabled={idx >= bundle.ayahs.length - 1}
+                        className="ink-btn min-h-[34px] px-2.5 text-xs font-medium disabled:opacity-40"
+                      >
+                        Play next Ayah
+                      </button>
+                    </div>
+                  )}
 
                   <p
                     dir="rtl"
@@ -748,19 +951,17 @@ export function QuranApp({
                     {ayah.arabic}
                   </p>
 
-                  {showUrduText && ayah.urdu && (
+                  {showTranslationText && ayah.translationText && (
                     <p
-                      dir="rtl"
-                      lang="ur"
-                      className="text-right text-sm sm:text-base leading-[2.0] text-[var(--ink-text)] border-t border-[var(--ink-hairline)] pt-2"
+                      dir={textLang.rtl ? 'rtl' : 'ltr'}
+                      lang={textLang.id}
+                      className={`leading-relaxed text-[var(--ink-muted)] border-t border-[var(--ink-hairline)] pt-2 ${
+                        textLang.rtl
+                          ? 'text-right text-sm sm:text-base'
+                          : 'text-xs sm:text-sm'
+                      }`}
                     >
-                      {ayah.urdu}
-                    </p>
-                  )}
-
-                  {showEnglishText && ayah.english && (
-                    <p className="text-xs sm:text-sm leading-relaxed text-[var(--ink-muted)] border-t border-[var(--ink-hairline)] pt-2">
-                      {ayah.english}
+                      {ayah.translationText}
                     </p>
                   )}
                 </div>

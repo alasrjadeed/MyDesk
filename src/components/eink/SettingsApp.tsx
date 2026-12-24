@@ -27,6 +27,7 @@ import type {
 } from '../../types';
 import { exportDeskBackup, parseImportedBackup } from '../../utils/deskStorage';
 import { URDU_TRANSLATIONS } from '../../utils/freeApis';
+import { rememberUrduAudioChoice } from '../../utils/quranPrefs';
 import { calculatePrayerTimes, getNextPrayer } from '../../utils/prayer';
 import { getRamadanStatus } from '../../utils/ramadan';
 import {
@@ -984,11 +985,12 @@ export function SettingsApp({
               <select
                 id="urdu-translator"
                 value={settings.urduTranslation}
-                onChange={(e) =>
+                onChange={(e) => {
                   onUpdateSettings({
                     urduTranslation: e.target.value as UrduTranslationId,
-                  })
-                }
+                  });
+                  rememberUrduAudioChoice();
+                }}
                 className="ink-input min-h-[44px] w-full px-3 text-sm"
               >
                 {URDU_TRANSLATIONS.map((tr) => (

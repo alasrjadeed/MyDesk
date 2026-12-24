@@ -1,0 +1,302 @@
+/**
+ * Free, key-less Quran text and voice sources used by MyDesk.
+ *
+ * Text:
+ *  - api.alquran.cloud/v1 (50+ translation editions)
+ *  - api.quran.com/api/v4 (Tagalog / Filipino by Dar Al-Salam Center, extra Bengali)
+ * Voice:
+ *  - cdn.islamic.network via api.alquran.cloud (verse-by-verse Arabic + spoken translations)
+ *  - everyayah.com (Saad Al-Ghamdi verse-by-verse Arabic)
+ *  - archive.org (eTilawa spoken translation of the meanings, surah-by-surah: Bengali, Filipino, Chinese)
+ */
+
+export type TextSource = 'alquran' | 'qurancom';
+
+export interface TranslationEdition {
+  id: string;
+  label: string;
+  source: TextSource;
+  editionId?: string;
+  resourceId?: number;
+}
+
+export interface TranslationLanguage {
+  id: string;
+  label: string;
+  native?: string;
+  defaultEdition: string;
+  editions: TranslationEdition[];
+  rtl?: boolean;
+}
+
+const aq = (id: string, label: string): TranslationEdition => ({
+  id,
+  label,
+  source: 'alquran',
+  editionId: id,
+});
+
+const qc = (resourceId: number, id: string, label: string): TranslationEdition => ({
+  id,
+  label,
+  source: 'qurancom',
+  resourceId,
+});
+
+export const TRANSLATION_LANGUAGES: TranslationLanguage[] = [
+  {
+    id: 'en',
+    label: 'English',
+    defaultEdition: 'en.sahih',
+    editions: [
+      aq('en.sahih', 'Sahih International'),
+      aq('en.pickthall', 'Pickthall'),
+      aq('en.yusufali', 'Yusuf Ali'),
+      aq('en.asad', 'Muhammad Asad'),
+      aq('en.hilali', 'Hilali & Khan'),
+      aq('en.ahmedraza', 'Ahmed Raza Khan'),
+      aq('en.maududi', 'Maududi'),
+      aq('en.itani', "Clear Qur'an (Talal Itani)"),
+    ],
+  },
+  {
+    id: 'ur',
+    label: 'Urdu',
+    native: 'اردو',
+    rtl: true,
+    defaultEdition: 'ur.jawadi',
+    editions: [
+      aq('ur.jawadi', 'Jawadi'),
+      aq('ur.qadri', 'Qadri'),
+      aq('ur.ahmedali', 'Ahmed Ali'),
+      aq('ur.jalandhry', 'Fateh Muhammad Jalandhry'),
+      aq('ur.kanzuliman', 'Kanzul Iman'),
+    ],
+  },
+  {
+    id: 'bn',
+    label: 'Bengali',
+    native: 'বাংলা',
+    defaultEdition: 'bn.bengali',
+    editions: [
+      aq('bn.bengali', 'Muhiuddin Khan'),
+      aq('bn.hoque', 'Zohurul Hoque'),
+      qc(161, 'qurancom.bn.taisirul', 'Taisirul Quran'),
+      qc(213, 'qurancom.bn.zakaria', 'Dr. Abu Bakr Muhammad Zakaria'),
+    ],
+  },
+  {
+    id: 'fil',
+    label: 'Filipino (Tagalog)',
+    native: 'Filipino',
+    defaultEdition: 'qurancom.fil.daralsalam',
+    editions: [qc(211, 'qurancom.fil.daralsalam', 'Dar Al-Salam Center')],
+  },
+  {
+    id: 'zh',
+    label: 'Chinese',
+    native: '中文',
+    defaultEdition: 'zh.jian',
+    editions: [
+      aq('zh.jian', 'Ma Jian (Simplified, 1981)'),
+      aq('zh.majian', 'Ma Jian (Traditional)'),
+      aq('zh.mazhonggang', 'Ma Zhong Gang'),
+      qc(56, 'qurancom.zh.ma.jain', 'Ma Jian (Quran.com)'),
+    ],
+  },
+  {
+    id: 'ar',
+    label: 'Arabic (Tafsir)',
+    native: 'العربية',
+    rtl: true,
+    defaultEdition: 'ar.muyassar',
+    editions: [
+      aq('ar.muyassar', 'Al-Muyassar (King Fahad Complex)'),
+      aq('quran-simple', 'Simple Arabic'),
+    ],
+  },
+  { id: 'fr', label: 'French', defaultEdition: 'fr.hamidullah', editions: [aq('fr.hamidullah', 'Hamidullah')] },
+  { id: 'es', label: 'Spanish', defaultEdition: 'es.cortes', editions: [aq('es.cortes', 'Julio Cortés'), aq('es.garcia', 'Isa García')] },
+  { id: 'de', label: 'German', defaultEdition: 'de.bubenheim', editions: [aq('de.bubenheim', 'Bubenheim & Elyas'), aq('de.khoury', 'Khoury')] },
+  { id: 'tr', label: 'Turkish', defaultEdition: 'tr.diyanet', editions: [aq('tr.diyanet', 'Diyanet'), aq('tr.ates', 'Süleyman Ateş')] },
+  { id: 'id', label: 'Indonesian', native: 'Bahasa Indonesia', defaultEdition: 'id.indonesian', editions: [aq('id.indonesian', 'Bahasa Indonesia'), aq('id.muntakhab', 'Quraish Shihab')] },
+  { id: 'ms', label: 'Malay', native: 'Bahasa Melayu', defaultEdition: 'ms.basmeih', editions: [aq('ms.basmeih', 'Abdullah Muhammad Basmeih')] },
+  { id: 'fa', label: 'Persian', native: 'فارسی', rtl: true, defaultEdition: 'fa.fooladvand', editions: [aq('fa.fooladvand', 'Fooladvand'), aq('fa.makarem', 'Makarem Shirazi')] },
+  { id: 'ru', label: 'Russian', defaultEdition: 'ru.kuliev', editions: [aq('ru.kuliev', 'Elmir Kuliev'), aq('ru.osmanov', 'Osmanov')] },
+  { id: 'hi', label: 'Hindi', native: 'हिन्दी', defaultEdition: 'hi.hindi', editions: [aq('hi.hindi', 'Suhel Farooq Khan & Saifur Rahman Nadwi')] },
+  { id: 'ml', label: 'Malayalam', defaultEdition: 'ml.abdulhameed', editions: [aq('ml.abdulhameed', 'Cheriyamundam Abdul Hameed')] },
+  { id: 'ta', label: 'Tamil', defaultEdition: 'ta.tamil', editions: [aq('ta.tamil', 'Jan Turst Foundation')] },
+  { id: 'sw', label: 'Swahili', defaultEdition: 'sw.barwani', editions: [aq('sw.barwani', 'Ali Muhsin Al-Barwani')] },
+  { id: 'so', label: 'Somali', defaultEdition: 'so.abduh', editions: [aq('so.abduh', 'Mahmud Muhammad Abduh')] },
+  { id: 'ha', label: 'Hausa', defaultEdition: 'ha.gumi', editions: [aq('ha.gumi', 'Abubakar Mahmoud Gumi')] },
+  { id: 'nl', label: 'Dutch', defaultEdition: 'nl.leemhuis', editions: [aq('nl.leemhuis', 'Leemhuis'), aq('nl.keyzer', 'Keyzer')] },
+  { id: 'it', label: 'Italian', defaultEdition: 'it.piccardo', editions: [aq('it.piccardo', 'Hamza Roberto Piccardo')] },
+  { id: 'pt', label: 'Portuguese', defaultEdition: 'pt.elhayek', editions: [aq('pt.elhayek', 'Samir El-Hayek')] },
+  { id: 'pl', label: 'Polish', defaultEdition: 'pl.bielawskiego', editions: [aq('pl.bielawskiego', 'Józefa Bielawskiego')] },
+  { id: 'bs', label: 'Bosnian', defaultEdition: 'bs.korkut', editions: [aq('bs.korkut', 'Besim Korkut'), aq('bs.mlivo', 'Mustafa Mlivo')] },
+  { id: 'sq', label: 'Albanian', defaultEdition: 'sq.nahi', editions: [aq('sq.nahi', 'Hasan Efendi Nahi'), aq('sq.ahmeti', 'Sherif Ahmeti')] },
+  { id: 'ja', label: 'Japanese', defaultEdition: 'ja.japanese', editions: [aq('ja.japanese', 'Japanese Translation')] },
+  { id: 'ko', label: 'Korean', defaultEdition: 'ko.korean', editions: [aq('ko.korean', 'Korean Translation')] },
+  { id: 'th', label: 'Thai', defaultEdition: 'th.thai', editions: [aq('th.thai', 'King Fahad Quran Complex')] },
+  { id: 'kk', label: 'Kazakh', defaultEdition: 'kk.khalifahaltai', editions: [aq('kk.khalifahaltai', 'Khalifah Altai')] },
+  { id: 'uz', label: 'Uzbek', defaultEdition: 'uz.sodik', editions: [aq('uz.sodik', 'Muhammad Sodik Muhammad Yusuf')] },
+  { id: 'my', label: 'Burmese', defaultEdition: 'my.ghazi', editions: [aq('my.ghazi', 'Ghazi Muhammed Hashim')] },
+  { id: 'sd', label: 'Sindhi', native: 'سنڌي', rtl: true, defaultEdition: 'sd.amroti', editions: [aq('sd.amroti', 'Taj Mehmood Amroti')] },
+  { id: 'ps', label: 'Pashto', native: 'پښتو', rtl: true, defaultEdition: 'ps.abdulwali', editions: [aq('ps.abdulwali', 'Abdul Wali')] },
+  { id: 'si', label: 'Sinhala', defaultEdition: 'si.naseemismail', editions: [aq('si.naseemismail', 'Naseem Ismail')] },
+  { id: 'am', label: 'Amharic', defaultEdition: 'am.sadiq', editions: [aq('am.sadiq', 'Sadiq & Sani Habib')] },
+  { id: 'az', label: 'Azerbaijani', defaultEdition: 'az.mammadaliyev', editions: [aq('az.mammadaliyev', 'Mammadaliyev & Bunyadov')] },
+  { id: 'bg', label: 'Bulgarian', defaultEdition: 'bg.theophanov', editions: [aq('bg.theophanov', 'Tzvetan Theophanov')] },
+  { id: 'cs', label: 'Czech', defaultEdition: 'cs.hrbek', editions: [aq('cs.hrbek', 'I. Hrbek')] },
+  { id: 'sv', label: 'Swedish', defaultEdition: 'sv.bernstrom', editions: [aq('sv.bernstrom', 'Knut Bernström')] },
+  { id: 'no', label: 'Norwegian', defaultEdition: 'no.berg', editions: [aq('no.berg', 'Einar Berg')] },
+];
+
+export type VoiceKind = 'arabic' | 'verse' | 'surah';
+
+export interface VoiceOption {
+  id: string;
+  label: string;
+  language: string;
+  kind: VoiceKind;
+  editionId?: string;
+  everyAyahFolder?: string;
+  archiveId?: string;
+  maxSurah?: number;
+}
+
+export const VOICE_OPTIONS: VoiceOption[] = [
+  // Well-known Arabic verse-by-verse recitations
+  { id: 'ar.alafasy', label: 'Mishary Rashid Al-Afasy', language: 'ar', kind: 'arabic', editionId: 'ar.alafasy' },
+  { id: 'every.ghamadi', label: 'Saad Al-Ghamdi', language: 'ar', kind: 'arabic', everyAyahFolder: 'Ghamadi_40kbps' },
+  { id: 'ar.abdurrahmaansudais', label: 'Abdur-Rahman As-Sudais', language: 'ar', kind: 'arabic', editionId: 'ar.abdurrahmaansudais' },
+  { id: 'ar.husary', label: 'Mahmoud Khalil Al-Husary', language: 'ar', kind: 'arabic', editionId: 'ar.husary' },
+  { id: 'ar.mahermuaiqly', label: 'Maher Al-Muaiqly', language: 'ar', kind: 'arabic', editionId: 'ar.mahermuaiqly' },
+  { id: 'ar.saoodshuraym', label: 'Saud Al-Shuraim', language: 'ar', kind: 'arabic', editionId: 'ar.saoodshuraym' },
+  // Spoken translations, verse-by-verse
+  { id: 'en.walk', label: 'English — Ibrahim Walk', language: 'en', kind: 'verse', editionId: 'en.walk' },
+  { id: 'ur.khan', label: 'Urdu — Shamshad Ali Khan', language: 'ur', kind: 'verse', editionId: 'ur.khan' },
+  { id: 'zh.chinese', label: 'Chinese — Spoken Translation', language: 'zh', kind: 'verse', editionId: 'zh.chinese' },
+  { id: 'fa.hedayatfarfooladvand', label: 'Persian — Hedayatfar / Fooladvand', language: 'fa', kind: 'verse', editionId: 'fa.hedayatfarfooladvand' },
+  { id: 'fr.leclerc', label: 'French — Youssouf Leclerc', language: 'fr', kind: 'verse', editionId: 'fr.leclerc' },
+  { id: 'ru.kuliev-audio', label: 'Russian — Elmir Kuliev', language: 'ru', kind: 'verse', editionId: 'ru.kuliev-audio' },
+  { id: 'uz.sodik-audio', label: 'Uzbek — Muhammad Sodik', language: 'uz', kind: 'verse', editionId: 'uz.sodik-audio' },
+  { id: 'kk.khalifahaltai-audio', label: 'Kazakh — Khalifah Altai', language: 'kk', kind: 'verse', editionId: 'kk.khalifahaltai-audio' },
+  // Spoken translations, surah-by-surah (full Surah MP3 from archive.org / eTilawa)
+  { id: 'archive.bn', label: 'Bengali — Muhiuddin Khan (spoken)', language: 'bn', kind: 'surah', archiveId: 'QurantranslatedBengali' },
+  { id: 'archive.fil', label: 'Filipino — Tagalog (spoken, 30 Surahs)', language: 'fil', kind: 'surah', archiveId: 'QurantranslatedFilipino', maxSurah: 30 },
+  { id: 'archive.zh', label: 'Chinese — Ma Jian (spoken)', language: 'zh', kind: 'surah', archiveId: 'QurantranslatedChinese' },
+];
+
+export interface VoicePair {
+  id: string;
+  label: string;
+  lang: string;
+  tracks: string[];
+}
+
+const arabicVoiceIds = VOICE_OPTIONS.filter((v) => v.kind === 'arabic').map((v) => v.id);
+const translationVoiceIds = VOICE_OPTIONS.filter((v) => v.kind !== 'arabic');
+
+export const VOICE_PAIRS: VoicePair[] = [
+  {
+    id: 'ar-alafasy-only',
+    label: 'Arabic Only — Mishary Rashid Al-Afasy',
+    lang: 'en',
+    tracks: ['ar.alafasy'],
+  },
+  {
+    id: 'ar-ghamdi-only',
+    label: 'Arabic Only — Saad Al-Ghamdi',
+    lang: 'en',
+    tracks: ['every.ghamadi'],
+  },
+  ...translationVoiceIds.flatMap((v): VoicePair[] => {
+    const arabicId = v.language === 'zh' ? 'every.ghamadi' : 'ar.alafasy';
+    const arabicLabel = arabicId === 'every.ghamadi' ? 'Saad Al-Ghamdi' : 'Mishary Al-Afasy';
+    return [
+      {
+        id: `${arabicId}+${v.id}`,
+        label: `Arabic (${arabicLabel}) + ${v.label}`,
+        lang: v.language,
+        tracks: [arabicId, v.id],
+      },
+      {
+        id: v.id,
+        label: `${v.label} Only`,
+        lang: v.language,
+        tracks: [v.id],
+      },
+    ];
+  }),
+  ...arabicVoiceIds
+    .filter((id) => id !== 'ar.alafasy' && id !== 'every.ghamadi')
+    .map((id): VoicePair => ({
+      id: `${id}+en.walk`,
+      label: `Arabic (${getVoice(id)?.label ?? id}) + English — Ibrahim Walk`,
+      lang: 'en',
+      tracks: [id, 'en.walk'],
+    })),
+];
+
+export const DEFAULT_VOICE_PAIR_ID = 'ar.alafasy+en.walk';
+
+export function getVoice(id: string): VoiceOption | undefined {
+  return VOICE_OPTIONS.find((v) => v.id === id);
+}
+
+export function getVoicePair(id: string): VoicePair {
+  return VOICE_PAIRS.find((p) => p.id === id) ?? VOICE_PAIRS[0];
+}
+
+export function getTextLanguage(id: string): TranslationLanguage {
+  return (
+    TRANSLATION_LANGUAGES.find((l) => l.id === id) ??
+    TRANSLATION_LANGUAGES[0]
+  );
+}
+
+export function getTextEdition(editionId: string): TranslationEdition {
+  for (const lang of TRANSLATION_LANGUAGES) {
+    const found = lang.editions.find((e) => e.id === editionId);
+    if (found) return found;
+  }
+  return getTextLanguage('en').editions[0];
+}
+
+/** Verse-by-verse audio URL built from ayah coordinates. */
+export function buildVerseAudioUrl(
+  voice: VoiceOption,
+  surahNumber: number,
+  numberInSurah: number,
+  globalAyahNum: number
+): string {
+  if (voice.everyAyahFolder) {
+    // everyayah.com uses SSSAAA (3-digit Surah + 3-digit Ayah in Surah)
+    return `https://everyayah.com/data/${voice.everyAyahFolder}/${String(surahNumber).padStart(3, '0')}${String(numberInSurah).padStart(3, '0')}.mp3`;
+  }
+  if (voice.editionId) {
+    // cdn.islamic.network uses the global ayah number (1..6236)
+    return `https://cdn.islamic.network/quran/audio/128/${voice.editionId}/${globalAyahNum}.mp3`;
+  }
+  return '';
+}
+
+/** Surah-level spoken translation MP3 from archive.org (eTilawa collection). */
+export function buildSurahSpokenAudioUrl(voice: VoiceOption, surahNumber: number): string {
+  if (!voice.archiveId) return '';
+  if (voice.maxSurah && surahNumber > voice.maxSurah) return '';
+  return `https://archive.org/download/${voice.archiveId}/${String(surahNumber).padStart(3, '0')}.mp3`;
+}
+
+/** All alquran.cloud audio edition IDs needed for a voice pair / catalog. */
+export function getRequiredAudioEditions(): string[] {
+  return VOICE_OPTIONS.filter((v) => v.editionId).map((v) => v.editionId as string);
+}
+
+/** All alquran.cloud text edition IDs used by the language catalog. */
+export function getRequiredTextEditions(): string[] {
+  return TRANSLATION_LANGUAGES.flatMap((l) =>
+    l.editions.filter((e) => e.source === 'alquran' && e.editionId).map((e) => e.editionId as string)
+  );
+}
