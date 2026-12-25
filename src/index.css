@@ -337,3 +337,13 @@ html[lang="ar"] h4,
 html[lang="ar"] .font-display {
   font-family: "Noto Sans Arabic", var(--font-display);
 }
+
+/* Quran Arabic font choices (free Google Fonts; user-selectable) */
+:root {
+  --quran-arabic-font: "Amiri Quran", "Scheherazade New", "Noto Naskh Arabic", "Noto Sans Arabic", serif;
+}
+.quran-arabic-text {
+  font-family: var(--quran-arabic-font);
+  line-height: 2.05;
+  letter-spacing: 0;
+}

@@ -32,7 +32,7 @@ import {
   getTranslationVoices,
   getVoice,
 } from '../../utils/quranLanguages';
-import { loadQuranPrefs, saveQuranPrefs } from '../../utils/quranPrefs';
+import { loadQuranPrefs, saveQuranPrefs, QURAN_ARABIC_FONTS, getQuranArabicFontCss } from '../../utils/quranPrefs';
 
 interface QuranAppProps {
   language: AppLanguage;
@@ -91,6 +91,7 @@ export function QuranApp({
   const [continueAllSurahs, setContinueAllSurahs] = useState(
     initialPrefs.continueAllSurahs
   );
+  const [arabicFontId, setArabicFontId] = useState(initialPrefs.arabicFontId);
   const [ayahMenuIdx, setAyahMenuIdx] = useState<number | null>(null);
   const prevUrduTranslationRef = useRef(urduTranslation);
 
@@ -137,6 +138,7 @@ export function QuranApp({
       showTranslationText,
       autoAdvance,
       continueAllSurahs,
+      arabicFontId,
     });
   }, [
     arabicVoiceId,
@@ -147,6 +149,7 @@ export function QuranApp({
     showTranslationText,
     autoAdvance,
     continueAllSurahs,
+    arabicFontId,
   ]);
 
   const textLang = useMemo(() => getTextLanguage(textLanguage), [textLanguage]);
@@ -155,6 +158,7 @@ export function QuranApp({
     () => getPreferredVoiceForLanguage(textLanguage),
     [textLanguage]
   );
+  const arabicFontCss = useMemo(() => getQuranArabicFontCss(arabicFontId), [arabicFontId]);
   // Explicit Urdu translator selection in Settings also switches playback to Urdu
   useEffect(() => {
     if (prevUrduTranslationRef.current !== urduTranslation) {
@@ -685,7 +689,7 @@ export function QuranApp({
               )}
             </div>
             {bundle && (
-              <span dir="rtl" lang="ar" className="text-xl sm:text-2xl font-medium">
+              <span dir="rtl" lang="ar" className="quran-arabic-text text-xl sm:text-2xl font-medium" style={{ fontFamily: arabicFontCss }}>
                 {bundle.meta.name}
               </span>
             )}
@@ -739,7 +743,7 @@ export function QuranApp({
           </div>
 
           {/* Reciter, spoken translation & text language selectors */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
             <div className="space-y-1">
               <label htmlFor="quran-arabic-voice" className="block text-xs font-medium">
                 Arabic Reciter
@@ -753,6 +757,23 @@ export function QuranApp({
                 {getArabicVoices().map((v) => (
                   <option key={v.id} value={v.id}>
                     {v.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-1">
+              <label htmlFor="quran-arabic-font" className="block text-xs font-medium">
+                Arabic Font (free)
+              </label>
+              <select
+                id="quran-arabic-font"
+                value={arabicFontId}
+                onChange={(e) => setArabicFontId(e.target.value as typeof arabicFontId)}
+                className="ink-input min-h-[38px] w-full px-2.5 text-xs"
+              >
+                {QURAN_ARABIC_FONTS.map((f) => (
+                  <option key={f.id} value={f.id}>
+                    {f.label}
                   </option>
                 ))}
               </select>
@@ -959,7 +980,8 @@ export function QuranApp({
                   <p
                     dir="rtl"
                     lang="ar"
-                    className="text-right text-xl leading-[2.0] font-medium"
+                    className="quran-arabic-text text-right text-xl leading-[2.0] font-medium"
+                    style={{ fontFamily: arabicFontCss }}
                   >
                     {item.arabic}
                   </p>
@@ -1055,7 +1077,8 @@ export function QuranApp({
                   <p
                     dir="rtl"
                     lang="ar"
-                    className="text-right text-xl sm:text-2xl leading-[2.05] font-medium"
+                    className="quran-arabic-text text-right text-xl sm:text-2xl leading-[2.15] font-medium"
+                    style={{ fontFamily: arabicFontCss }}
                   >
                     {ayah.arabic}
                   </p>

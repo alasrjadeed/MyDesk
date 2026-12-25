@@ -8,6 +8,35 @@ import {
   getVoicePair,
 } from './quranLanguages';
 
+export type QuranArabicFontId =
+  | 'amiri-quran'
+  | 'scheherazade'
+  | 'noto-naskh'
+  | 'noto-sans-arabic'
+  | 'amiri'
+  | 'lateef'
+  | 'cairo'
+  | 'tajawal'
+  | 'ibm-plex-arabic'
+  | 'noto-kufi-arabic';
+
+export const QURAN_ARABIC_FONTS: { id: QuranArabicFontId; label: string; css: string }[] = [
+  { id: 'amiri-quran', label: 'Amiri Quran (Mushaf)', css: '"Amiri Quran","Scheherazade New","Noto Naskh Arabic",serif' },
+  { id: 'scheherazade', label: 'Scheherazade New', css: '"Scheherazade New","Amiri Quran","Noto Naskh Arabic",serif' },
+  { id: 'noto-naskh', label: 'Noto Naskh Arabic', css: '"Noto Naskh Arabic","Scheherazade New",serif' },
+  { id: 'noto-sans-arabic', label: 'Noto Sans Arabic', css: '"Noto Sans Arabic","Cairo",sans-serif' },
+  { id: 'amiri', label: 'Amiri (Classic)', css: '"Amiri","Scheherazade New",serif' },
+  { id: 'lateef', label: 'Lateef', css: '"Lateef","Scheherazade New",serif' },
+  { id: 'cairo', label: 'Cairo', css: '"Cairo","Noto Sans Arabic",sans-serif' },
+  { id: 'tajawal', label: 'Tajawal', css: '"Tajawal","Noto Sans Arabic",sans-serif' },
+  { id: 'ibm-plex-arabic', label: 'IBM Plex Arabic', css: '"IBM Plex Sans Arabic","Noto Sans Arabic",sans-serif' },
+  { id: 'noto-kufi-arabic', label: 'Noto Kufi Arabic', css: '"Noto Kufi Arabic","Noto Sans Arabic",sans-serif' },
+];
+
+export function getQuranArabicFontCss(id?: string): string {
+  return (QURAN_ARABIC_FONTS.find((f) => f.id === id) ?? QURAN_ARABIC_FONTS[0]).css;
+}
+
 export type QuranPrefs = {
   /** Arabic reciter voice ID (e.g. 'ar.alafasy', 'every.ghamadi'). */
   arabicVoiceId: string;
@@ -22,6 +51,8 @@ export type QuranPrefs = {
   showTranslationText: boolean;
   autoAdvance: boolean;
   continueAllSurahs: boolean;
+  /** Arabic Quran text font (free Google Fonts). */
+  arabicFontId: QuranArabicFontId;
   /** Legacy fields kept for older saved preferences / backup compatibility. */
   voicePairId?: string;
   showUrduText?: boolean;
@@ -50,6 +81,7 @@ export function defaultQuranPrefs(): QuranPrefs {
     showTranslationText: true,
     autoAdvance: true,
     continueAllSurahs: true,
+    arabicFontId: 'amiri-quran',
     showUrduText: false,
     showEnglishText: true,
   };
@@ -101,6 +133,7 @@ export function loadQuranPrefs(): QuranPrefs {
         safeTrVoice && safeTrVoice.language === langId ? safeTrVoice.id : '';
       const safeWithTranslation = safeTranslationVoiceId ? withTranslation : false;
 
+      const arabicFontId = (QURAN_ARABIC_FONTS.find((f) => f.id === p.arabicFontId)?.id ?? defaults.arabicFontId) as QuranArabicFontId;
       return {
         arabicVoiceId,
         translationVoiceId: safeTranslationVoiceId,
@@ -118,6 +151,7 @@ export function loadQuranPrefs(): QuranPrefs {
           typeof p.continueAllSurahs === 'boolean'
             ? p.continueAllSurahs
             : defaults.continueAllSurahs,
+        arabicFontId,
         showUrduText: p.showUrduText,
         showEnglishText: p.showEnglishText,
         audioMode: p.audioMode,
