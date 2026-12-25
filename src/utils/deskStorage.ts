@@ -3,6 +3,16 @@ import type { DeskStore } from '../types';
 
 const STORAGE_KEY = 'mydesk_eink_store_v1';
 
+// Clear stale Riyadh selection from older installs; GPS / Bahrain is the default.
+function normalizeLocation(settings: DeskStore['settings']): DeskStore['settings'] {
+  const customCity = settings.customLocation?.city ?? '';
+  const isLegacyRiyadh =
+    settings.locationId === 'riyadh' || /riyadh/i.test(customCity);
+  return isLegacyRiyadh
+    ? { ...settings, locationId: 'bahrain', customLocation: null }
+    : settings;
+}
+
 export function loadDeskStore(): DeskStore {
   if (typeof window === 'undefined') return createDefaultDeskStore();
   try {
@@ -14,7 +24,7 @@ export function loadDeskStore(): DeskStore {
 
     return {
       version: 1,
-      settings: {
+      settings: normalizeLocation({
         ...defaults.settings,
         ...(parsed.settings ?? {}),
         // Migrate older installs to the new orange/black default theme.
@@ -39,7 +49,7 @@ export function loadDeskStore(): DeskStore {
           ...defaults.settings.voice,
           ...(parsed.settings?.voice ?? {}),
         },
-      },
+      }),
       events: Array.isArray(parsed.events) ? parsed.events : defaults.events,
       notes: Array.isArray(parsed.notes) ? parsed.notes : defaults.notes,
       deals: Array.isArray(parsed.deals) ? parsed.deals : defaults.deals,
@@ -80,7 +90,7 @@ export function parseImportedBackup(raw: string): DeskStore | null {
     const defaults = createDefaultDeskStore();
     return {
       version: 1,
-      settings: {
+      settings: normalizeLocation({
         ...defaults.settings,
         ...(parsed.settings ?? {}),
         // Migrate older installs to the new orange/black default theme.
@@ -105,7 +115,7 @@ export function parseImportedBackup(raw: string): DeskStore | null {
           ...defaults.settings.voice,
           ...(parsed.settings?.voice ?? {}),
         },
-      },
+      }),
       events: Array.isArray(parsed.events) ? parsed.events : defaults.events,
       notes: Array.isArray(parsed.notes) ? parsed.notes : defaults.notes,
       deals: Array.isArray(parsed.deals) ? parsed.deals : defaults.deals,

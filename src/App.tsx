@@ -67,6 +67,7 @@ const PROFILE_BASE_SCALE: Record<DisplayProfile, number> = {
   tv4k: 135,
 };
 import { loadDeskStore, saveDeskStore } from './utils/deskStorage';
+import { detectGpsLocation } from './utils/geoLocation';
 import { fetchLivePrayerTimes } from './utils/freeApis';
 import { getHijriParts } from './utils/hijri';
 import {
@@ -144,6 +145,29 @@ export default function App() {
   useEffect(() => {
     saveDeskStore(store);
   }, [store]);
+
+  // Default location always follows device GPS when permission is granted.
+  useEffect(() => {
+    let cancelled = false;
+    void detectGpsLocation(store.settings.language).then((gps) => {
+      if (cancelled || !gps) return;
+      setStore((prev) => {
+        const current = prev.settings.customLocation ?? getLocationById(prev.settings.locationId);
+        if (Math.abs(current.lat - gps.lat) < 0.01 && Math.abs(current.lon - gps.lon) < 0.01) {
+          return prev;
+        }
+        return {
+          ...prev,
+          settings: { ...prev.settings, customLocation: gps },
+        };
+      });
+    });
+    return () => {
+      cancelled = true;
+    };
+    // Run once at startup; manual location changes in Settings remain active for the session.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     if (!window.location.hash) {

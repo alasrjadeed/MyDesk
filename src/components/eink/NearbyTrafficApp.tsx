@@ -20,7 +20,7 @@ import {
   type LocalDeal,
 } from '../../data/nearbyDeals';
 import type { AppLanguage, LocationConfig, SavedDeal } from '../../types';
-import { reverseGeocodeCity } from '../../utils/freeApis';
+import { detectGpsLocation } from '../../utils/geoLocation';
 import { MapView } from './MapView';
 
 type LiveDeal = {
@@ -128,27 +128,8 @@ export function NearbyTrafficApp({
     setLabelName(location.city);
     setLabelCountry(location.country);
     setMapFocus(null);
+    setSyncedMessage(false);
   }, [location.lat, location.lon, location.city, location.country]);
-
-  // Default to device location when available (user can still pick presets/search).
-  useEffect(() => {
-    if (!('geolocation' in navigator)) return;
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setLat(Number(pos.coords.latitude.toFixed(5)));
-        setLon(Number(pos.coords.longitude.toFixed(5)));
-        setZoomLevel(13);
-        setLabelName('My Location');
-        setLabelCountry('');
-        setMapFocus(null);
-        setStatusMsg(null);
-      },
-      () => {
-        /* keep desk/preset location as fallback */
-      },
-      { enableHighAccuracy: false, timeout: 8000, maximumAge: 300000 }
-    );
-  }, []);
 
   useEffect(() => {
     return () => {
@@ -171,36 +152,26 @@ export function NearbyTrafficApp({
   );
 
   const handleUseMyLocation = () => {
-    if (!navigator.geolocation) {
+    if (typeof navigator === 'undefined' || !('geolocation' in navigator)) {
       setStatusMsg('GPS is not supported on this device browser.');
       return;
     }
     setStatusMsg('Getting GPS location…');
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        const nextLat = pos.coords.latitude;
-        const nextLon = pos.coords.longitude;
-        setLat(nextLat);
-        setLon(nextLon);
-        setZoomLevel(14);
-        setLabelName('My Location');
-        setLabelCountry(`${nextLat.toFixed(3)}, ${nextLon.toFixed(3)}`);
-        setStatusMsg(null);
-        setSyncedMessage(false);
-        if (isOnline) {
-          void reverseGeocodeCity(nextLat, nextLon, language).then((place) => {
-            if (place) {
-              setLabelName(place.city);
-              if (place.country) setLabelCountry(place.country);
-            }
-          });
-        }
-      },
-      () => {
+    void detectGpsLocation(language).then((gps) => {
+      if (!gps) {
         setStatusMsg('Location permission denied or unavailable. Choose a preset city below.');
-      },
-      { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 }
-    );
+        return;
+      }
+      setLat(gps.lat);
+      setLon(gps.lon);
+      setZoomLevel(13);
+      setLabelName(gps.city);
+      setLabelCountry(gps.country);
+      setMapFocus(null);
+      setStatusMsg(null);
+      setSyncedMessage(false);
+      onSetCustomLocation(gps);
+    });
   };
 
   const handleSearchArea = async (e: React.FormEvent) => {
@@ -502,7 +473,7 @@ export function NearbyTrafficApp({
         )}
       </div>
 
-      {/* Active Google Map (with WebGL-free raster OSM fallback) */}
+      {/* Single WebGL-free map centered on current location */}
       <div ref={mainMapRef} className="space-y-2">
         {isOnline ? (
           <MapView
@@ -597,6 +568,12 @@ export function NearbyTrafficApp({
               : `${filteredRegionDeals.length + filteredFeedDeals.length} places & offers`}
           </span>
         </div>
+
+        {liveDealsStatus === 'error' && (
+          <p className="text-xs text-[var(--ink-muted)]" role="status">
+            Online offers feed unavailable right now; showing local mall &amp; store deals below.
+          </p>
+        )}
 
         {filteredRegionDeals.length > 0 && (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
