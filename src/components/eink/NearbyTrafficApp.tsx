@@ -358,6 +358,18 @@ export function NearbyTrafficApp({
     mainMapRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
+  const safeDealUrl = (deal: LiveDeal) => {
+    const q = [deal.store || deal.brand, deal.name, 'latest promotion offer', labelName]
+      .filter(Boolean)
+      .join(' ');
+    const google = `https://www.google.com/search?q=${encodeURIComponent(q)}`;
+    const url = (deal.url || '').trim();
+    if (!url) return google;
+    // Avoid unavailable flyer pages (e.g. D4D "Flyer unavailable"); open live promotion search instead.
+    if (/d4donline\.com/i.test(url)) return google;
+    return url;
+  };
+
   const liveTrafficUrl = `https://www.google.com/maps/@${lat.toFixed(5)},${lon.toFixed(5)},13z/data=!5m1!1e1`;
 
   const categoryMapsUrl = (query: string) =>
@@ -640,9 +652,9 @@ export function NearbyTrafficApp({
               {filteredFeedDeals.map((deal) => (
                 <a
                   key={deal.id}
-                  href={deal.url || '#'}
-                  target={deal.url ? '_blank' : undefined}
-                  rel={deal.url ? 'noopener noreferrer' : undefined}
+                  href={safeDealUrl(deal)}
+                  target="_blank"
+                  rel="noopener noreferrer"
                   className="ink-tile p-3.5 flex items-start gap-3 hover:bg-[var(--ink-surface)] transition-colors"
                 >
                   {deal.image ? (
@@ -656,7 +668,7 @@ export function NearbyTrafficApp({
                       {deal.priceBhd ? <span className="rounded-md bg-[var(--ink-invert-bg)] px-2 py-0.5 font-mono text-[11px] font-bold text-[var(--ink-invert-text)]">{deal.priceBhd} BHD</span> : null}
                     </div>
                     <p className="text-xs text-[var(--ink-muted)] truncate">{deal.store || deal.brand || deal.category || 'Offer'}{deal.validTo ? ` · until ${new Date(deal.validTo).toLocaleDateString()}` : ''}</p>
-                    <p className="text-[11px] text-[var(--ink-muted)]">Source: {deal.source || 'feed'} · tap to open</p>
+                    <p className="text-[11px] text-[var(--ink-muted)]">{deal.source && !/d4d/i.test(deal.source) ? `Source: ${deal.source} · ` : ''}Tap for latest promotions</p>
                   </div>
                   <ExternalLink className="h-4 w-4 text-[var(--ink-muted)] shrink-0 mt-0.5" />
                 </a>
