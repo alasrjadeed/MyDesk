@@ -95,10 +95,16 @@ export function loadQuranPrefs(): QuranPrefs {
       ).id;
       const edition = getTextEdition(p.textEdition ?? getTextLanguage(langId).defaultEdition);
 
+      // Strict safety: translation voice must match selected text language; otherwise use no translation audio.
+      const safeTrVoice = getVoice(translationVoiceId);
+      const safeTranslationVoiceId =
+        safeTrVoice && safeTrVoice.language === langId ? safeTrVoice.id : '';
+      const safeWithTranslation = safeTranslationVoiceId ? withTranslation : false;
+
       return {
         arabicVoiceId,
-        translationVoiceId,
-        withTranslation,
+        translationVoiceId: safeTranslationVoiceId,
+        withTranslation: safeWithTranslation,
         textLanguage: langId,
         textEdition: edition.id,
         showTranslationText:

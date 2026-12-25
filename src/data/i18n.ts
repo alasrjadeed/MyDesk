@@ -126,7 +126,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationStrings> = {
     exportBackup: 'Export Backup',
     importBackup: 'Import Backup',
     resetDefaults: 'Reset Defaults',
-    aboutFooter: 'Free for everyone. Made with love—please keep my parents in your prayers.',
+    aboutFooter: 'Free for everyone. Made with love—please keep our parents in your prayers.',
   },
   ur: {
     appName: 'عروج عامر ہوم',

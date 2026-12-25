@@ -34,7 +34,9 @@ export function MapView({
   compact = false,
   onZoomChange,
 }: MapViewProps) {
-  const [provider, setProvider] = useState<MapProvider>('google');
+  // Default to OSM raster: plain image tiles work on every device (Android TV box, WebView,
+  // phone/tablet/PC) with no WebGL and no embed restrictions. Google is an optional switch.
+  const [provider, setProvider] = useState<MapProvider>('osm');
   const [googleFailed, setGoogleFailed] = useState(false);
   const [mapKey, setMapKey] = useState(0);
 
@@ -108,6 +110,9 @@ export function MapView({
             loading="lazy"
             referrerPolicy="no-referrer-when-downgrade"
             onError={() => setGoogleFailed(true)}
+            onLoad={() => {
+              // If the embed loads, keep it; if a device blocks embeds the user can switch to OSM.
+            }}
             className="absolute inset-0 w-full h-full border-0 bg-[var(--ink-surface)]"
           />
         )}

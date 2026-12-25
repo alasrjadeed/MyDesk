@@ -159,33 +159,37 @@ export interface VoiceOption {
   label: string;
   language: string;
   kind: VoiceKind;
+  /** alquran.cloud audio edition identifier (verse-by-verse). */
   editionId?: string;
+  /** CDN bitrate folder for this edition (matches alquran.cloud CDN). */
+  bitrate?: 192 | 128 | 64 | 48 | 40 | 32;
+  /** everyayah.com folder name (verse-by-verse). */
   everyAyahFolder?: string;
+  /** archive.org item id (surah-by-surah spoken translation). */
   archiveId?: string;
   maxSurah?: number;
+  /** Optional human/source note shown in UI. */
+  note?: string;
 }
 
 export const VOICE_OPTIONS: VoiceOption[] = [
-  // Well-known Arabic verse-by-verse recitations
-  { id: 'ar.alafasy', label: 'Mishary Rashid Al-Afasy', language: 'ar', kind: 'arabic', editionId: 'ar.alafasy' },
+  // Verified Arabic verse-by-verse recitations (authentic human reciters, free/public CDNs)
+  { id: 'ar.alafasy', label: 'Mishary Rashid Al-Afasy', language: 'ar', kind: 'arabic', editionId: 'ar.alafasy', bitrate: 128 },
   { id: 'every.ghamadi', label: 'Saad Al-Ghamdi', language: 'ar', kind: 'arabic', everyAyahFolder: 'Ghamadi_40kbps' },
-  { id: 'ar.abdurrahmaansudais', label: 'Abdur-Rahman As-Sudais', language: 'ar', kind: 'arabic', editionId: 'ar.abdurrahmaansudais' },
-  { id: 'ar.husary', label: 'Mahmoud Khalil Al-Husary', language: 'ar', kind: 'arabic', editionId: 'ar.husary' },
-  { id: 'ar.mahermuaiqly', label: 'Maher Al-Muaiqly', language: 'ar', kind: 'arabic', editionId: 'ar.mahermuaiqly' },
-  { id: 'ar.saoodshuraym', label: 'Saud Al-Shuraim', language: 'ar', kind: 'arabic', editionId: 'ar.saoodshuraym' },
-  // Spoken translations, verse-by-verse
-  { id: 'en.walk', label: 'English — Ibrahim Walk', language: 'en', kind: 'verse', editionId: 'en.walk' },
-  { id: 'ur.khan', label: 'Urdu — Shamshad Ali Khan', language: 'ur', kind: 'verse', editionId: 'ur.khan' },
-  { id: 'zh.chinese', label: 'Chinese — Spoken Translation', language: 'zh', kind: 'verse', editionId: 'zh.chinese' },
-  { id: 'fa.hedayatfarfooladvand', label: 'Persian — Hedayatfar / Fooladvand', language: 'fa', kind: 'verse', editionId: 'fa.hedayatfarfooladvand' },
-  { id: 'fr.leclerc', label: 'French — Youssouf Leclerc', language: 'fr', kind: 'verse', editionId: 'fr.leclerc' },
-  { id: 'ru.kuliev-audio', label: 'Russian — Elmir Kuliev', language: 'ru', kind: 'verse', editionId: 'ru.kuliev-audio' },
-  { id: 'uz.sodik-audio', label: 'Uzbek — Muhammad Sodik', language: 'uz', kind: 'verse', editionId: 'uz.sodik-audio' },
-  { id: 'kk.khalifahaltai-audio', label: 'Kazakh — Khalifah Altai', language: 'kk', kind: 'verse', editionId: 'kk.khalifahaltai-audio' },
-  // Spoken translations, surah-by-surah (full Surah MP3 from archive.org / eTilawa)
-  { id: 'archive.bn', label: 'Bengali — Muhiuddin Khan (spoken)', language: 'bn', kind: 'surah', archiveId: 'QurantranslatedBengali' },
-  { id: 'archive.fil', label: 'Filipino — Tagalog (spoken, 30 Surahs)', language: 'fil', kind: 'surah', archiveId: 'QurantranslatedFilipino', maxSurah: 30 },
-  { id: 'archive.zh', label: 'Chinese — Ma Jian (spoken)', language: 'zh', kind: 'surah', archiveId: 'QurantranslatedChinese' },
+  { id: 'ar.abdurrahmaansudais', label: 'Abdur-Rahman As-Sudais', language: 'ar', kind: 'arabic', editionId: 'ar.abdurrahmaansudais', bitrate: 192 },
+  { id: 'ar.husary', label: 'Mahmoud Khalil Al-Husary', language: 'ar', kind: 'arabic', editionId: 'ar.husary', bitrate: 128 },
+  { id: 'ar.mahermuaiqly', label: 'Maher Al-Muaiqly', language: 'ar', kind: 'arabic', editionId: 'ar.mahermuaiqly', bitrate: 128 },
+  { id: 'ar.saoodshuraym', label: 'Saud Al-Shuraim', language: 'ar', kind: 'arabic', editionId: 'ar.saoodshuraym', bitrate: 64 },
+
+  // Verified human spoken translations (verse-by-verse). Only sources with clear narrator identity are included.
+  // Languages without a verified human spoken-translation source use Arabic-only audio + translation text.
+  { id: 'en.walk', label: 'English — Ibrahim Walk (translation voice)', language: 'en', kind: 'verse', editionId: 'en.walk', bitrate: 192, note: 'Spoken English translation' },
+  { id: 'ur.khan', label: 'Urdu — Shamshad Ali Khan (translation voice)', language: 'ur', kind: 'verse', editionId: 'ur.khan', bitrate: 64, note: 'Spoken Urdu translation' },
+  { id: 'fr.leclerc', label: 'French — Youssouf Leclerc (translation voice)', language: 'fr', kind: 'verse', editionId: 'fr.leclerc', bitrate: 128, note: 'Spoken French translation' },
+  { id: 'ru.kuliev-audio', label: 'Russian — Elmir Kuliev (translation voice)', language: 'ru', kind: 'verse', editionId: 'ru.kuliev-audio', bitrate: 128, note: 'Spoken Russian translation' },
+  { id: 'fa.hedayatfarfooladvand', label: 'Persian — Hedayatfar / Fooladvand (translation voice)', language: 'fa', kind: 'verse', editionId: 'fa.hedayatfarfooladvand', bitrate: 40, note: 'Spoken Persian translation' },
+  { id: 'uz.sodik-audio', label: 'Uzbek — Muhammad Sodik Muhammad Yusuf (translation voice)', language: 'uz', kind: 'verse', editionId: 'uz.sodik-audio', bitrate: 128, note: 'Spoken Uzbek translation' },
+  { id: 'kk.khalifahaltai-audio', label: 'Kazakh — Khalifah Altai (translation voice)', language: 'kk', kind: 'verse', editionId: 'kk.khalifahaltai-audio', bitrate: 128, note: 'Spoken Kazakh translation' },
 ];
 
 export interface VoicePair {
@@ -205,37 +209,23 @@ export const VOICE_PAIRS: VoicePair[] = [
     lang: 'en',
     tracks: ['ar.alafasy'],
   },
-  {
-    id: 'ar-ghamdi-only',
-    label: 'Arabic Only — Saad Al-Ghamdi',
-    lang: 'en',
-    tracks: ['every.ghamadi'],
-  },
   ...translationVoiceIds.flatMap((v): VoicePair[] => {
-    const arabicId = v.language === 'zh' ? 'every.ghamadi' : 'ar.alafasy';
-    const arabicLabel = arabicId === 'every.ghamadi' ? 'Saad Al-Ghamdi' : 'Mishary Al-Afasy';
     return [
       {
-        id: `${arabicId}+${v.id}`,
-        label: `Arabic (${arabicLabel}) + ${v.label}`,
+        id: `ar.alafasy+${v.id}`,
+        label: `Arabic (Mishary Al-Afasy) + ${v.label}`,
         lang: v.language,
-        tracks: [arabicId, v.id],
-      },
-      {
-        id: v.id,
-        label: `${v.label} Only`,
-        lang: v.language,
-        tracks: [v.id],
+        tracks: ['ar.alafasy', v.id],
       },
     ];
   }),
   ...arabicVoiceIds
-    .filter((id) => id !== 'ar.alafasy' && id !== 'every.ghamadi')
+    .filter((id) => id !== 'ar.alafasy')
     .map((id): VoicePair => ({
-      id: `${id}+en.walk`,
-      label: `Arabic (${getVoice(id)?.label ?? id}) + English — Ibrahim Walk`,
+      id: id,
+      label: `Arabic Only — ${getVoice(id)?.label ?? id}`,
       lang: 'en',
-      tracks: [id, 'en.walk'],
+      tracks: [id],
     })),
 ];
 
@@ -312,8 +302,9 @@ export function buildVerseAudioUrl(
     return `https://everyayah.com/data/${voice.everyAyahFolder}/${String(surahNumber).padStart(3, '0')}${String(numberInSurah).padStart(3, '0')}.mp3`;
   }
   if (voice.editionId) {
-    // cdn.islamic.network uses the global ayah number (1..6236)
-    return `https://cdn.islamic.network/quran/audio/128/${voice.editionId}/${globalAyahNum}.mp3`;
+    // cdn.islamic.network uses the global ayah number (1..6236). Use the edition's verified bitrate.
+    const bitrate = voice.bitrate ?? 128;
+    return `https://cdn.islamic.network/quran/audio/${bitrate}/${voice.editionId}/${globalAyahNum}.mp3`;
   }
   return '';
 }

@@ -584,11 +584,12 @@ export function QuranApp({
     setTextLanguage(lang.id);
     setTextEdition(lang.defaultEdition);
     setShowTranslationText(true);
-    // Keep Arabic + translation paired when a voice exists; otherwise fall back
-    // to Arabic-only audio while still displaying the selected translation text.
+    // Strict: only pair a spoken translation that matches the selected language.
+    // If no verified spoken translation exists, keep Arabic-only audio and show text.
     setTranslationVoiceId(spoken?.id ?? '');
+    setWithTranslation(Boolean(spoken));
     restartFromFirstTrack(
-      buildPlaybackTracks(arabicVoiceId, spoken?.id ?? '', withTranslation)
+      buildPlaybackTracks(arabicVoiceId, spoken?.id ?? '', Boolean(spoken))
     );
   };
 
@@ -758,7 +759,7 @@ export function QuranApp({
             </div>
             <div className="space-y-1">
               <label htmlFor="quran-spoken-tr" className="block text-xs font-medium">
-                Spoken Translation
+                Spoken Translation (verified human voice)
               </label>
               <select
                 id="quran-spoken-tr"
@@ -767,11 +768,13 @@ export function QuranApp({
                 className="ink-input min-h-[38px] w-full px-2.5 text-xs"
               >
                 <option value="">None — Arabic + text only</option>
-                {getTranslationVoices().map((v) => (
-                  <option key={v.id} value={v.id}>
-                    {v.label}{v.language === textLanguage ? ' ★' : ''}
-                  </option>
-                ))}
+                {getTranslationVoices()
+                  .filter((v) => v.language === textLanguage)
+                  .map((v) => (
+                    <option key={v.id} value={v.id}>
+                      {v.label}
+                    </option>
+                  ))}
               </select>
             </div>
             <div className="space-y-1">
@@ -807,19 +810,15 @@ export function QuranApp({
             </div>
           </div>
 
-          {withTranslation && !translationVoiceId && (
+          {!spokenVoiceForLang && (
             <p className="text-xs text-[var(--ink-muted)]" role="status">
-              No spoken translation voice for {textLang.label}. {showTranslationText ? 'Translation text is shown' : 'Translation text is hidden'} and Arabic plays without translation audio.
+              No verified human spoken-translation voice for {textLang.label}. Arabic recitation plays only, and {showTranslationText ? `${textLang.label} translation text is shown` : 'translation text is hidden (turn on "Show ... Text")'}.
             </p>
           )}
-          {withTranslation && spokenVoiceForLang && spokenVoiceForLang.id !== translationVoiceId && (
-            <button
-              type="button"
-              onClick={() => handleTranslationVoiceChange(spokenVoiceForLang.id)}
-              className="text-xs underline underline-offset-2 text-start"
-            >
-              Switch spoken translation to {spokenVoiceForLang.label} for {textLang.label}
-            </button>
+          {withTranslation && !translationVoiceId && spokenVoiceForLang && (
+            <p className="text-xs text-[var(--ink-muted)]" role="status">
+              Translation audio is off. Select a spoken translation or play Arabic only.
+            </p>
           )}
 
           {/* Playback Controls Row */}
