@@ -365,8 +365,9 @@ export function NearbyTrafficApp({
     const google = `https://www.google.com/search?q=${encodeURIComponent(q)}`;
     const url = (deal.url || '').trim();
     if (!url) return google;
-    // Avoid unavailable flyer pages (e.g. D4D "Flyer unavailable"); open live promotion search instead.
-    if (/d4donline\.com/i.test(url)) return google;
+    // Avoid unavailable D4D flyer-detail pages ("Flyer unavailable"); keep live store listing pages.
+    if (/d4donline\.com/i.test(url) && /\/offers\/[^/]+\/\d+\//i.test(url)) return google;
+    if (/d4donline\.com/i.test(url) && !/\/offers\//i.test(url)) return google;
     return url;
   };
 
