@@ -1,5 +1,7 @@
-import { useMemo } from 'react';
-import { ExternalLink, MapPin } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { ExternalLink, Layers, MapPin } from 'lucide-react';
+
+type MapProvider = 'osmde' | 'osmfr';
 
 interface MapViewProps {
   lat: number;
@@ -24,6 +26,12 @@ function tileY(lat: number, zoom: number): number {
   );
 }
 
+function tileUrl(provider: MapProvider, z: number, x: number, y: number): string {
+  if (provider === 'osmfr') return `https://tile.openstreetmap.fr/hot/${z}/${x}/${y}.png`;
+  // Policy-safe default: openstreetmap.de (avoids tile.openstreetmap.org usage-policy block images)
+  return `https://tile.openstreetmap.de/${z}/${x}/${y}.png`;
+}
+
 export function MapView({
   lat,
   lon,
@@ -32,13 +40,19 @@ export function MapView({
   compact = false,
   onZoomChange,
 }: MapViewProps) {
-  // Policy-safe, key-free map: OpenStreetMap raster tiles only (no Google embed/iframe, no WebGL).
+  const [provider, setProvider] = useState<MapProvider>('osmde');
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [lat, lon, zoom, provider]);
+
   const googleFullUrl = useMemo(
     () => `https://www.google.com/maps/search/?api=1&query=${lat.toFixed(5)},${lon.toFixed(5)}`,
     [lat, lon]
   );
   const osmFullUrl = useMemo(
-    () => `https://www.openstreetmap.org/?mlat=${lat.toFixed(5)}&mlon=${lon.toFixed(5)}#map=${zoom}/${lat.toFixed(5)}/${lon.toFixed(5)}`,
+    () => `https://www.openstreetmap.org/?mlat=${lat.toFixed(5)}&mlon=${lon.toFixed(5)}#map=${Math.round(zoom)}/${lat.toFixed(5)}/${lon.toFixed(5)}`,
     [lat, lon, zoom]
   );
 
@@ -54,13 +68,13 @@ export function MapView({
         if (y < 0 || y >= 2 ** z) continue;
         const wrappedX = ((x % 2 ** z) + 2 ** z) % 2 ** z;
         out.push({
-          key: `${z}-${wrappedX}-${y}-${dx}-${dy}`,
-          url: `https://tile.openstreetmap.org/${z}/${wrappedX}/${y}.png`,
+          key: `${provider}-${z}-${wrappedX}-${y}-${dx}-${dy}`,
+          url: tileUrl(provider, z, wrappedX, y),
         });
       }
     }
     return out;
-  }, [lat, lon, zoom]);
+  }, [lat, lon, zoom, provider]);
 
   const heightClass = compact ? 'h-[170px] sm:h-[210px]' : 'h-[260px] sm:h-[360px]';
 
@@ -77,6 +91,12 @@ export function MapView({
               alt=""
               loading="lazy"
               referrerPolicy="no-referrer"
+              onError={() => {
+                if (!failed) {
+                  setFailed(true);
+                  setProvider((p) => (p === 'osmde' ? 'osmfr' : 'osmde'));
+                }
+              }}
               className="w-full h-full object-cover bg-[var(--ink-surface)]"
             />
           ))}
@@ -91,6 +111,15 @@ export function MapView({
           {label} · {lat.toFixed(4)}, {lon.toFixed(4)}
         </div>
         <div className="absolute top-2 right-2 flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => { setFailed(false); setProvider((p) => (p === 'osmde' ? 'osmfr' : 'osmde')); }}
+            title="Switch map tile source"
+            className="rounded-md bg-[var(--ink-paper)]/95 border border-[var(--ink-hairline)] px-2 py-1 text-[10px] font-semibold inline-flex items-center gap-1"
+          >
+            <Layers className="h-3 w-3" />
+            {provider === 'osmde' ? 'Map A' : 'Map B'}
+          </button>
           <button
             type="button"
             onClick={() => onZoomChange(Math.min(MAX_ZOOM, Math.round(zoom) + 1))}
@@ -112,7 +141,7 @@ export function MapView({
 
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--ink-muted)]">
         <span>
-          Map: OpenStreetMap (free, key-less). ©{' '}
+          Free map tiles (no key, no embed). ©{' '}
           <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" className="underline">
             OpenStreetMap
           </a>
