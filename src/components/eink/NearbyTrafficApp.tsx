@@ -130,6 +130,26 @@ export function NearbyTrafficApp({
     setMapFocus(null);
   }, [location.lat, location.lon, location.city, location.country]);
 
+  // Default to device location when available (user can still pick presets/search).
+  useEffect(() => {
+    if (!('geolocation' in navigator)) return;
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setLat(Number(pos.coords.latitude.toFixed(5)));
+        setLon(Number(pos.coords.longitude.toFixed(5)));
+        setZoomLevel(13);
+        setLabelName('My Location');
+        setLabelCountry('');
+        setMapFocus(null);
+        setStatusMsg(null);
+      },
+      () => {
+        /* keep desk/preset location as fallback */
+      },
+      { enableHighAccuracy: false, timeout: 8000, maximumAge: 300000 }
+    );
+  }, []);
+
   useEffect(() => {
     return () => {
       if (syncedTimerRef.current !== null) {
@@ -544,7 +564,7 @@ export function NearbyTrafficApp({
         </div>
       </section>
 
-      {/* Location-aware Deals & Promotions with active mini Google Map */}
+      {/* Location-aware Deals & Promotions */}
       <section className="space-y-4 border-t-2 border-[var(--ink-border)] pt-5">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
@@ -562,21 +582,6 @@ export function NearbyTrafficApp({
             <button type="button" onClick={() => setDealScope('all')} className={`min-h-[36px] px-3 text-xs font-medium rounded-lg border ${dealScope==='all'?'bg-[var(--ink-invert-bg)] text-[var(--ink-invert-text)] border-[var(--ink-border)]':'ink-btn'}`}>All</button>
           </div>
         </div>
-
-        {isOnline ? (
-          <MapView
-            lat={mapFocus?.lat ?? lat}
-            lon={mapFocus?.lon ?? lon}
-            zoom={zoomLevel}
-            label={mapFocus?.label ?? labelName}
-            compact
-            onZoomChange={setZoomLevel}
-          />
-        ) : (
-          <div className="ink-panel p-4 text-xs text-[var(--ink-muted)]">
-            Offline: map is hidden. Saved deals below still work without internet.
-          </div>
-        )}
 
         <div className="flex flex-wrap gap-2 items-center">
           <input
