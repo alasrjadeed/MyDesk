@@ -176,7 +176,7 @@ export function saveQuranPrefs(prefs: QuranPrefs): void {
 }
 
 /** Remember an explicit Urdu translator choice so Urdu audio & text return next time. */
-export function rememberUrduAudioChoice(): void {
+export function rememberUrduAudioChoice(textEdition: string = 'ur.jawadi'): void {
   const prefs = loadQuranPrefs();
   saveQuranPrefs({
     ...prefs,
@@ -184,7 +184,7 @@ export function rememberUrduAudioChoice(): void {
     translationVoiceId: 'ur.khan',
     withTranslation: true,
     textLanguage: 'ur',
-    textEdition: 'ur.jawadi',
+    textEdition,
     showTranslationText: true,
     showUrduText: true,
   });

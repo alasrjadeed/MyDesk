@@ -98,7 +98,7 @@ export function CalculatorApp() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  });
+  }, [display, stored, op, freshInput]);
 
   const keys: { label: string; action: () => void; primary?: boolean; span2?: boolean }[] = [
     { label: 'C', action: pressClear },

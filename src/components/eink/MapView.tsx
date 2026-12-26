@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ExternalLink, MapPin } from 'lucide-react';
 
 interface MapViewProps {
@@ -58,14 +58,14 @@ export function MapView({
     return `https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/export?bbox=${bbox}&bboxSR=4326&size=${IMG_W},${height}&imageSR=4326&format=png&f=image`;
   }, [lat, lon, safeZoom, height]);
 
-  const osmFullUrl = useMemo(
-    () => `https://www.openstreetmap.org/?mlat=${lat.toFixed(5)}&mlon=${lon.toFixed(5)}#map=${safeZoom}/${lat.toFixed(5)}/${lon.toFixed(5)}`,
-    [lat, lon, safeZoom]
-  );
   const googleFullUrl = useMemo(
     () => `https://www.google.com/maps/search/?api=1&query=${lat.toFixed(5)},${lon.toFixed(5)}`,
     [lat, lon]
   );
+
+  useEffect(() => {
+    setImageFailed(false);
+  }, [mapUrl]);
 
   const heightClass = compact ? 'h-[170px] sm:h-[210px]' : 'h-[260px] sm:h-[360px]';
 
@@ -128,9 +128,6 @@ export function MapView({
           Free single-image map (no WebGL, no key). Map data © Esri, HERE, Garmin, OpenStreetMap contributors
         </span>
         <span className="inline-flex items-center gap-3">
-          <a href={osmFullUrl} target="_blank" rel="noopener noreferrer" className="underline font-medium inline-flex items-center gap-1">
-            OpenStreetMap <ExternalLink className="h-3 w-3" />
-          </a>
           <a href={googleFullUrl} target="_blank" rel="noopener noreferrer" className="underline font-medium inline-flex items-center gap-1">
             Google Maps <ExternalLink className="h-3 w-3" />
           </a>

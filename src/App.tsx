@@ -735,7 +735,7 @@ export default function App() {
                 urduTranslation={store.settings.urduTranslation}
                 onChangeUrduTranslation={(id) => {
                   updateSettings({ urduTranslation: id });
-                  rememberUrduAudioChoice();
+                  rememberUrduAudioChoice(id);
                 }}
               />
             )}

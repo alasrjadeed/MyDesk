@@ -111,6 +111,7 @@ export function QuranApp({
 
   // Fresh refs so audio event handlers never read stale closures
   const bundleRef = useRef<SurahBundle | null>(null);
+  const selectedSurahNumRef = useRef(selectedSurahNum);
   const activeAyahIdxRef = useRef(0);
   const activeTrackRef = useRef<string>(activeTrack);
   const autoAdvanceRef = useRef(autoAdvance);
@@ -122,6 +123,7 @@ export function QuranApp({
   const activeTracksRef = useRef(activeTracks);
 
   bundleRef.current = bundle;
+  selectedSurahNumRef.current = selectedSurahNum;
   activeAyahIdxRef.current = activeAyahIdx;
   activeTrackRef.current = activeTrack;
   autoAdvanceRef.current = autoAdvance;
@@ -372,7 +374,7 @@ export function QuranApp({
         }
         // Spoken surah translation unavailable for this Surah (e.g. Filipino > Surah 30):
         // move straight to the next Surah when continuous playback is active.
-        if (autoAdvanceRef.current && continueAllSurahsRef.current && selectedSurahNum < 114) {
+        if (autoAdvanceRef.current && continueAllSurahsRef.current && selectedSurahNumRef.current < 114) {
           pendingAutoPlayRef.current = true;
           setSelectedSurahNum((prev) => Math.min(114, prev + 1));
           return;
@@ -388,16 +390,16 @@ export function QuranApp({
       if (!nextUrl) return;
       playAudioUrl(idx, track, nextUrl, useAlt);
     },
-    [getTrackUrl, playAudioUrl, selectedSurahNum]
+    [getTrackUrl, playAudioUrl]
   );
 
-  // Automatically start the next Surah when continuous playback crosses a Surah boundary
+  // Automatically start the next Surah only once its own bundle has loaded.
   useEffect(() => {
-    if (!bundle || !pendingAutoPlayRef.current) return;
+    if (!bundle || bundle.meta.number !== selectedSurahNum || !pendingAutoPlayRef.current) return;
     pendingAutoPlayRef.current = false;
     const firstTrack = activeTracksRef.current[0];
     startTrack(0, firstTrack, false);
-  }, [bundle, startTrack]);
+  }, [bundle, selectedSurahNum, startTrack]);
 
   // Clean up audio elements on unmount
   useEffect(() => {
@@ -486,7 +488,7 @@ export function QuranApp({
       setIsPlaying(false);
       return;
     }
-    if (continueAllSurahsRef.current && selectedSurahNum < 114) {
+    if (continueAllSurahsRef.current && selectedSurahNumRef.current < 114) {
       pendingAutoPlayRef.current = true;
       singleAyahRef.current = false;
       setSelectedSurahNum((prev) => Math.min(114, prev + 1));
@@ -495,7 +497,7 @@ export function QuranApp({
     shouldPlayRef.current = false;
     isTransitioningRef.current = false;
     setIsPlaying(false);
-  }, [getNextStep, selectedSurahNum, startTrack]);
+  }, [getNextStep, startTrack]);
 
   const handleAudioError = useCallback(() => {
     const curBundle = bundleRef.current;
@@ -552,9 +554,23 @@ export function QuranApp({
   };
 
   const handleModeChange = (nextWithTranslation: boolean) => {
+    let voiceId = translationVoiceId;
+    if (nextWithTranslation && !voiceId) {
+      voiceId = getPreferredVoiceForLanguage(textLanguage)?.id ?? '';
+    }
+    if (nextWithTranslation && !voiceId) {
+      setWithTranslation(false);
+      setShowTranslationText(true);
+      setAudioError(
+        'No verified spoken translation voice for this language; Arabic audio with translation text only.'
+      );
+      return;
+    }
+    setTranslationVoiceId(voiceId);
     setWithTranslation(nextWithTranslation);
+    setAudioError(null);
     restartFromFirstTrack(
-      buildPlaybackTracks(arabicVoiceId, translationVoiceId, nextWithTranslation)
+      buildPlaybackTracks(arabicVoiceId, voiceId, nextWithTranslation)
     );
   };
 
@@ -571,8 +587,11 @@ export function QuranApp({
       const voice = getVoice(nextVoiceId);
       const langId = voice?.language ?? textLanguage;
       const lang = getTextLanguage(langId);
+      const currentLang = TRANSLATION_LANGUAGES.find((l) =>
+        l.editions.some((e) => e.id === textEdition)
+      );
       setTextLanguage(lang.id);
-      setTextEdition(lang.defaultEdition);
+      setTextEdition(currentLang?.id === lang.id ? textEdition : lang.defaultEdition);
       setShowTranslationText(true);
       setWithTranslation(true);
       restartFromFirstTrack(buildPlaybackTracks(arabicVoiceId, nextVoiceId, true));

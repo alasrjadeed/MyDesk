@@ -986,10 +986,9 @@ export function SettingsApp({
                 id="urdu-translator"
                 value={settings.urduTranslation}
                 onChange={(e) => {
-                  onUpdateSettings({
-                    urduTranslation: e.target.value as UrduTranslationId,
-                  });
-                  rememberUrduAudioChoice();
+                  const next = e.target.value as UrduTranslationId;
+                  onUpdateSettings({ urduTranslation: next });
+                  rememberUrduAudioChoice(next);
                 }}
                 className="ink-input min-h-[44px] w-full px-3 text-sm"
               >
