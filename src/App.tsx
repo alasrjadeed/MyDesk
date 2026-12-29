@@ -67,6 +67,17 @@ const PROFILE_BASE_SCALE: Record<DisplayProfile, number> = {
   tv4k: 135,
 };
 import { loadDeskStore, saveDeskStore } from './utils/deskStorage';
+import {
+  captureSessionFromUrl,
+  getSession,
+  getSyncMeta,
+  hashStore,
+  isLocalClean,
+  isSyncConfigured,
+  pullRemoteStore,
+  pushRemoteStore,
+  setSyncMeta,
+} from './utils/supabaseSync';
 import { detectGpsLocation } from './utils/geoLocation';
 import { fetchLivePrayerTimes } from './utils/freeApis';
 import { getHijriParts } from './utils/hijri';
@@ -126,6 +137,10 @@ export default function App() {
   const livePrayerRef = useRef<{ dayKey: string; schedule: PrayerSchedule } | null>(null);
   const spokenAlertsRef = useRef<Set<string>>(new Set());
   const isOnline = useOnlineStatus();
+  const storeRef = useRef(store);
+  storeRef.current = store;
+  const syncPushInFlightRef = useRef(false);
+  const [initialSyncDone, setInitialSyncDone] = useState(false);
 
   const location = store.settings.customLocation ?? getLocationById(store.settings.locationId);
   const isJafariCalendar =
@@ -145,6 +160,86 @@ export default function App() {
   useEffect(() => {
     saveDeskStore(store);
   }, [store]);
+
+  // Push the latest local store if it differs from the last synced copy.
+  // Silent on failure: MyDesk is offline-first and local use must never break.
+  const pushLatestStore = useCallback(async () => {
+    if (!isSyncConfigured() || syncPushInFlightRef.current) return;
+    syncPushInFlightRef.current = true;
+    try {
+      const session = await getSession();
+      if (!session) return;
+      let snapshot = storeRef.current;
+      while (hashStore(snapshot) !== getSyncMeta()?.lastSyncedHash) {
+        const updatedAt = await pushRemoteStore(snapshot);
+        setSyncMeta(session.userId, updatedAt, snapshot);
+        if (hashStore(storeRef.current) === hashStore(snapshot)) break;
+        snapshot = storeRef.current;
+      }
+    } catch {
+      // Offline or server error: the next change (or Sync now) retries.
+    } finally {
+      syncPushInFlightRef.current = false;
+    }
+  }, []);
+
+  // One-time cloud sync on startup. Conflict rule: never overwrite unsynced
+  // local edits. Remote is applied only when it is newer than the last sync
+  // and local is unchanged since then; with no sync history, local seeds an
+  // empty cloud, and an existing cloud copy is left for the manual
+  // Pull/Push buttons in Settings to resolve.
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        if (captureSessionFromUrl()) setRoute('settings');
+        if (!isSyncConfigured()) return;
+        const session = await getSession();
+        if (!session || cancelled) return;
+        const meta = getSyncMeta();
+        const ownMeta =
+          meta && (!meta.userId || meta.userId === session.userId) ? meta : null;
+        const remote = await pullRemoteStore();
+        if (cancelled) return;
+        if (!ownMeta) {
+          if (!remote) {
+            const snapshot = storeRef.current;
+            const updatedAt = await pushRemoteStore(snapshot);
+            if (!cancelled) setSyncMeta(session.userId, updatedAt, snapshot);
+          }
+          return;
+        }
+        if (
+          remote &&
+          remote.updatedAt > ownMeta.lastSyncedUpdatedAt &&
+          isLocalClean(storeRef.current, ownMeta)
+        ) {
+          setStore(remote.store);
+          setSyncMeta(session.userId, remote.updatedAt, remote.store);
+        }
+      } catch {
+        // Silent: local data remains authoritative until sync succeeds.
+      } finally {
+        if (!cancelled) setInitialSyncDone(true);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Auto-push local changes, debounced. Only after the startup sync has
+  // run, and only once this device has sync history, so a first sign-in on
+  // a fresh device can never clobber the cloud copy by accident.
+  useEffect(() => {
+    if (!initialSyncDone || !isSyncConfigured()) return;
+    const meta = getSyncMeta();
+    if (!meta || isLocalClean(store, meta)) return;
+    const id = window.setTimeout(() => {
+      void pushLatestStore();
+    }, 2500);
+    return () => window.clearTimeout(id);
+  }, [store, initialSyncDone, pushLatestStore]);
 
   // Default location always follows device GPS when permission is granted.
   useEffect(() => {
