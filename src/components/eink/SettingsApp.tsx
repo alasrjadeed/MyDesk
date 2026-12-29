@@ -26,6 +26,19 @@ import type {
   VoiceSettings,
 } from '../../types';
 import { exportDeskBackup, parseImportedBackup } from '../../utils/deskStorage';
+import {
+  getSession,
+  getStoredSession,
+  getSyncMeta,
+  isLocalClean,
+  isSyncConfigured,
+  pullRemoteStore,
+  pushRemoteStore,
+  setSyncMeta,
+  signInWithEmail,
+  signOut,
+  type SyncSession,
+} from '../../utils/supabaseSync';
 import { URDU_TRANSLATIONS } from '../../utils/freeApis';
 import { rememberUrduAudioChoice } from '../../utils/quranPrefs';
 import { calculatePrayerTimes, getNextPrayer } from '../../utils/prayer';
@@ -109,6 +122,16 @@ export function SettingsApp({
   }));
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>(() => getAvailableVoices());
   const fileRef = useRef<HTMLInputElement>(null);
+  const [syncEmail, setSyncEmail] = useState('');
+  const [syncSession, setSyncSession] = useState<SyncSession | null>(() =>
+    getStoredSession()
+  );
+  const [syncBusy, setSyncBusy] = useState(false);
+  const [syncMessage, setSyncMessage] = useState<string | null>(null);
+  const [confirmPull, setConfirmPull] = useState(false);
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(
+    () => getSyncMeta()?.lastSyncedUpdatedAt ?? null
+  );
 
   useEffect(() => {
     const onResize = () => setViewport({ w: window.innerWidth, h: window.innerHeight });
@@ -174,6 +197,100 @@ export function SettingsApp({
       e.target.value = '';
     }
   };
+
+  // Refresh the (possibly expired) session when Settings opens.
+  useEffect(() => {
+    if (!isSyncConfigured()) return;
+    let cancelled = false;
+    void getSession().then((session) => {
+      if (!cancelled) setSyncSession(session);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const runSyncAction = async (action: () => Promise<string>) => {
+    setSyncBusy(true);
+    setSyncMessage(null);
+    try {
+      setSyncMessage(await action());
+      setLastSyncedAt(getSyncMeta()?.lastSyncedUpdatedAt ?? null);
+    } catch (err) {
+      setSyncMessage(
+        err instanceof Error ? err.message : 'Sync failed. Please try again.'
+      );
+    } finally {
+      setSyncBusy(false);
+      setConfirmPull(false);
+    }
+  };
+
+  const handleSignIn = () =>
+    runSyncAction(async () => {
+      const email = syncEmail.trim();
+      if (!email.includes('@')) throw new Error('Enter a valid email address.');
+      const result = await signInWithEmail(email);
+      if (!result.ok) throw new Error(result.error ?? 'Could not send sign-in link.');
+      return `Sign-in link sent to ${email}. Open it on this device to finish signing in.`;
+    });
+
+  const handleSyncNow = () =>
+    runSyncAction(async () => {
+      const session = await getSession();
+      setSyncSession(session);
+      if (!session) throw new Error('You are signed out. Sign in again to sync.');
+      const meta = getSyncMeta();
+      const ownMeta =
+        meta && (!meta.userId || meta.userId === session.userId) ? meta : null;
+      const remote = await pullRemoteStore();
+      if (remote && !ownMeta) {
+        return 'A cloud copy already exists, but this device has never synced. Use Pull from cloud to load it here, or Push to cloud to replace it with this device’s data.';
+      }
+      if (remote && ownMeta && remote.updatedAt > ownMeta.lastSyncedUpdatedAt) {
+        if (!isLocalClean(store, ownMeta)) {
+          return 'Both this device and the cloud have changes since the last sync. Use Pull from cloud or Push to cloud to choose which copy wins.';
+        }
+        onImportStore(remote.store);
+        setSyncMeta(session.userId, remote.updatedAt, remote.store);
+        return 'Pulled the latest copy from the cloud.';
+      }
+      if (ownMeta && isLocalClean(store, ownMeta)) {
+        return 'Already up to date.';
+      }
+      const updatedAt = await pushRemoteStore(store);
+      setSyncMeta(session.userId, updatedAt, store);
+      return 'Pushed this device’s data to the cloud.';
+    });
+
+  const handlePull = () =>
+    runSyncAction(async () => {
+      const session = await getSession();
+      setSyncSession(session);
+      if (!session) throw new Error('You are signed out. Sign in again to sync.');
+      const remote = await pullRemoteStore();
+      if (!remote) return 'No cloud copy yet. Use Push to cloud to create one.';
+      onImportStore(remote.store);
+      setSyncMeta(session.userId, remote.updatedAt, remote.store);
+      return 'Cloud copy loaded. This device now matches the cloud.';
+    });
+
+  const handlePush = () =>
+    runSyncAction(async () => {
+      const session = await getSession();
+      setSyncSession(session);
+      if (!session) throw new Error('You are signed out. Sign in again to sync.');
+      const updatedAt = await pushRemoteStore(store);
+      setSyncMeta(session.userId, updatedAt, store);
+      return 'This device’s data is now the cloud copy.';
+    });
+
+  const handleSignOut = () =>
+    runSyncAction(async () => {
+      await signOut();
+      setSyncSession(null);
+      return 'Signed out. Your data stays on this device; cloud sync is paused.';
+    });
 
   return (
     <div className="grid grid-cols-1 md:grid-cols-12 min-h-[420px] divide-y-2 md:divide-y-0 md:divide-x-2 divide-[var(--ink-border)]">
@@ -810,8 +927,116 @@ export function SettingsApp({
               {t.dataSync}
             </h2>
             <p className="text-sm text-[var(--ink-muted)] leading-relaxed">
-              Your calendar events, notes, saved deals, and settings stay directly on this device. Export a backup file to copy your setup between PC, tablet, and Android TV box.
+              {isSyncConfigured()
+                ? 'Your calendar events, notes, saved deals, and settings are stored on this device and, once you sign in below, also sync to your private cloud copy so your other devices stay up to date. You can still export a backup file at any time.'
+                : 'Your calendar events, notes, saved deals, and settings stay directly on this device. Export a backup file to copy your setup between PC, tablet, and Android TV box.'}
             </p>
+
+            <div className="ink-panel p-4 space-y-3">
+              <h3 className="text-sm font-bold">Cloud sync</h3>
+              {!isSyncConfigured() ? (
+                <p className="text-sm text-[var(--ink-muted)] leading-relaxed">
+                  Cloud sync is not set up yet. Your data stays on this device
+                  until sync is configured for this build of MyDesk.
+                </p>
+              ) : !syncSession ? (
+                <div className="space-y-3">
+                  <p className="text-sm text-[var(--ink-muted)] leading-relaxed">
+                    Sign in to sync this device with your private cloud copy.
+                    We’ll email you a sign-in link — no password needed.
+                  </p>
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <input
+                      type="email"
+                      value={syncEmail}
+                      onChange={(e) => setSyncEmail(e.target.value)}
+                      placeholder="you@example.com"
+                      aria-label="Email for cloud sync sign-in"
+                      className="ink-input min-h-[44px] px-3 text-sm flex-1"
+                    />
+                    <button
+                      type="button"
+                      disabled={syncBusy}
+                      onClick={() => void handleSignIn()}
+                      className="ink-btn-primary inline-flex min-h-[44px] items-center justify-center px-4 text-sm font-medium disabled:opacity-40"
+                    >
+                      Email me a sign-in link
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  <p className="text-sm text-[var(--ink-muted)] leading-relaxed">
+                    Signed in{syncSession.email ? ` as ${syncSession.email}` : ''}.
+                    Changes on this device sync automatically.
+                    {lastSyncedAt
+                      ? ` Last synced ${new Date(lastSyncedAt).toLocaleString()}.`
+                      : ' Not synced yet on this device.'}
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      disabled={syncBusy}
+                      onClick={() => void handleSyncNow()}
+                      className="ink-btn-primary inline-flex min-h-[44px] items-center px-4 text-sm font-medium disabled:opacity-40"
+                    >
+                      Sync now
+                    </button>
+                    {!confirmPull ? (
+                      <button
+                        type="button"
+                        disabled={syncBusy}
+                        onClick={() => setConfirmPull(true)}
+                        className="ink-btn inline-flex min-h-[44px] items-center px-4 text-sm font-medium disabled:opacity-40"
+                      >
+                        Pull from cloud
+                      </button>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          disabled={syncBusy}
+                          onClick={() => void handlePull()}
+                          className="ink-btn-primary inline-flex min-h-[44px] items-center px-4 text-sm font-medium disabled:opacity-40"
+                        >
+                          Replace this device with cloud copy?
+                        </button>
+                        <button
+                          type="button"
+                          disabled={syncBusy}
+                          onClick={() => setConfirmPull(false)}
+                          className="ink-btn inline-flex min-h-[44px] items-center px-3 text-sm disabled:opacity-40"
+                        >
+                          Cancel
+                        </button>
+                      </>
+                    )}
+                    <button
+                      type="button"
+                      disabled={syncBusy}
+                      onClick={() => void handlePush()}
+                      className="ink-btn inline-flex min-h-[44px] items-center px-4 text-sm font-medium disabled:opacity-40"
+                    >
+                      Push to cloud
+                    </button>
+                    <button
+                      type="button"
+                      disabled={syncBusy}
+                      onClick={() => void handleSignOut()}
+                      className="ink-btn inline-flex min-h-[44px] items-center px-4 text-sm font-medium disabled:opacity-40"
+                    >
+                      Sign out
+                    </button>
+                  </div>
+                </div>
+              )}
+              {syncMessage && (
+                <p className="text-sm font-medium" role="status">
+                  {syncMessage}
+                </p>
+              )}
+            </div>
+
             <div className="flex flex-wrap gap-3">
               <button
                 type="button"
