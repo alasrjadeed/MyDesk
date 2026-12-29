@@ -7,7 +7,9 @@
  * Voice:
  *  - cdn.islamic.network via api.alquran.cloud (verse-by-verse Arabic + spoken translations)
  *  - everyayah.com (Saad Al-Ghamdi verse-by-verse Arabic)
- *  - archive.org (eTilawa spoken translation of the meanings, surah-by-surah: Bengali, Filipino, Chinese)
+ *  - cdn.mp3quran.net (Bengali spoken translation, verse-by-verse)
+ *  - d.quranenc.com (Filipino/Tagalog and Chinese spoken translations, verse-by-verse)
+ *  - archive.org (surah-by-surah spoken translation of the meanings)
  */
 
 export type TextSource = 'alquran' | 'qurancom';
@@ -167,6 +169,12 @@ export interface VoiceOption {
   everyAyahFolder?: string;
   /** archive.org item id (surah-by-surah spoken translation). */
   archiveId?: string;
+  /**
+   * Direct verse-by-verse MP3 URL template for free CDNs outside
+   * alquran.cloud. `{surah}` and `{ayah}` are replaced with 3-digit
+   * zero-padded numbers (e.g. 002 and 255).
+   */
+  verseUrlTemplate?: string;
   maxSurah?: number;
   /** Optional human/source note shown in UI. */
   note?: string;
@@ -190,6 +198,34 @@ export const VOICE_OPTIONS: VoiceOption[] = [
   { id: 'fa.hedayatfarfooladvand', label: 'Persian — Hedayatfar / Fooladvand (translation voice)', language: 'fa', kind: 'verse', editionId: 'fa.hedayatfarfooladvand', bitrate: 40, note: 'Spoken Persian translation' },
   { id: 'uz.sodik-audio', label: 'Uzbek — Muhammad Sodik Muhammad Yusuf (translation voice)', language: 'uz', kind: 'verse', editionId: 'uz.sodik-audio', bitrate: 128, note: 'Spoken Uzbek translation' },
   { id: 'kk.khalifahaltai-audio', label: 'Kazakh — Khalifah Altai (translation voice)', language: 'kk', kind: 'verse', editionId: 'kk.khalifahaltai-audio', bitrate: 128, note: 'Spoken Kazakh translation' },
+
+  // Bengali / Filipino / Chinese spoken translations (verse-by-verse, free, no key).
+  // Bengali: MP3Quran spoken-translation CDN (complete, all 114 surahs).
+  // Filipino & Chinese: QuranEnc audio translations (Rowwad / Muhammad Suleiman).
+  {
+    id: 'bn.mp3quran',
+    label: 'Bengali — MP3Quran (translation voice)',
+    language: 'bn',
+    kind: 'verse',
+    verseUrlTemplate: 'https://cdn.mp3quran.net/translation/bn/{surah}/{surah}-{ayah}.mp3',
+    note: 'Spoken Bengali translation',
+  },
+  {
+    id: 'fil.quranenc',
+    label: 'Filipino — Rowwad Translation Center (translation voice)',
+    language: 'fil',
+    kind: 'verse',
+    verseUrlTemplate: 'https://d.quranenc.com/data/audio/tagalog_rwwad/{surah}{ayah}.mp3',
+    note: 'Spoken Filipino (Tagalog) translation',
+  },
+  {
+    id: 'zh.quranenc',
+    label: 'Chinese — Muhammad Suleiman (translation voice)',
+    language: 'zh',
+    kind: 'verse',
+    verseUrlTemplate: 'https://d.quranenc.com/data/audio/chinese_suliman/{surah}{ayah}.mp3',
+    note: 'Spoken Chinese translation',
+  },
 ];
 
 export interface VoicePair {
@@ -305,6 +341,11 @@ export function buildVerseAudioUrl(
     // cdn.islamic.network uses the global ayah number (1..6236). Use the edition's verified bitrate.
     const bitrate = voice.bitrate ?? 128;
     return `https://cdn.islamic.network/quran/audio/${bitrate}/${voice.editionId}/${globalAyahNum}.mp3`;
+  }
+  if (voice.verseUrlTemplate) {
+    return voice.verseUrlTemplate
+      .replaceAll('{surah}', String(surahNumber).padStart(3, '0'))
+      .replaceAll('{ayah}', String(numberInSurah).padStart(3, '0'));
   }
   return '';
 }
