@@ -349,7 +349,7 @@ export default function App() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
-      const tag = target?.tagName.toLowerCase();
+      const tag = target?.tagName?.toLowerCase();
       const typing = tag === 'input' || tag === 'textarea' || tag === 'select';
       if (typing) return;
 

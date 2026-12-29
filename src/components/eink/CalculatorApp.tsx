@@ -85,7 +85,7 @@ export function CalculatorApp() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement)?.tagName.toLowerCase() === 'input') return;
+      if ((e.target as HTMLElement)?.tagName?.toLowerCase() === 'input') return;
       if (/^[0-9.]$/.test(e.key)) inputDigit(e.key);
       else if (e.key === '+' || e.key === '-' || e.key === '*' || e.key === '/') pressOp(e.key as Op);
       else if (e.key === 'Enter' || e.key === '=') {
