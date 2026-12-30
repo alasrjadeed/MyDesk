@@ -54,7 +54,36 @@ function reloadFresh(): boolean {
   return true;
 }
 
-void purgeLegacyWebglCache().then((purged) => {
-  if (purged && reloadFresh()) return;
-  createRoot(document.getElementById('root')!).render(<AppWithErrorBoundary />);
-});
+async function resetDevServiceWorkersAndCaches(): Promise<boolean> {
+  let hadController = false;
+  try {
+    hadController = Boolean(navigator.serviceWorker?.controller);
+    if ('serviceWorker' in navigator) {
+      const regs = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(regs.map((r) => r.unregister()));
+    }
+    if (typeof caches !== 'undefined') {
+      const keys = await caches.keys();
+      await Promise.all(keys.map((k) => caches.delete(k)));
+    }
+  } catch {
+    // Ignore storage errors in dev
+  }
+  return hadController;
+}
+
+if (import.meta.env.DEV) {
+  // Never run a service worker in local dev — always serve fresh modules from Vite.
+  void resetDevServiceWorkersAndCaches().then((hadController) => {
+    if (hadController && navigator.serviceWorker?.controller) {
+      window.location.reload();
+      return;
+    }
+    createRoot(document.getElementById('root')!).render(<AppWithErrorBoundary />);
+  });
+} else {
+  void purgeLegacyWebglCache().then((purged) => {
+    if (purged && reloadFresh()) return;
+    createRoot(document.getElementById('root')!).render(<AppWithErrorBoundary />);
+  });
+}

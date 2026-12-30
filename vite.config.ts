@@ -14,6 +14,32 @@ export default defineConfig(() => {
     plugins: [
       react(),
       tailwindcss(),
+      {
+        // Dev only: if an older production preview SW (/sw.js) is still registered on
+        // localhost:3000, serve a self-destructing SW so browser update checks retire it.
+        name: 'mydesk-dev-sw-reset',
+        apply: 'serve',
+        configureServer(server) {
+          server.middlewares.use((req, res, next) => {
+            const pathname = (req.url || '').split('?')[0];
+            if (pathname === '/sw.js' || pathname === '/dev-sw.js') {
+              res.statusCode = 200;
+              res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
+              res.setHeader('Cache-Control', 'no-store');
+              res.end(
+                "self.addEventListener('install',()=>self.skipWaiting());" +
+                  "self.addEventListener('activate',e=>{e.waitUntil((async()=>{" +
+                  "const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)));" +
+                  "await self.registration.unregister();" +
+                  "const cs=await self.clients.matchAll({type:'window'});" +
+                  "for(const c of cs){c.navigate(c.url);}})());});"
+              );
+              return;
+            }
+            next();
+          });
+        },
+      },
       VitePWA({
         registerType: 'autoUpdate',
         includeAssets: ['icon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png', 'pwa-maskable-512x512.png'],
@@ -86,8 +112,7 @@ export default defineConfig(() => {
           ],
         },
         devOptions: {
-          enabled: true,
-          type: 'module',
+          enabled: false,
         },
       }),
       // Copies src/assets into dist/ so root-relative URLs like

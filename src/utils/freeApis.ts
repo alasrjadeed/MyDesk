@@ -378,6 +378,21 @@ export async function fetchSurahWithAudio(
         parsed.ayahs.length > 0 &&
         parsed.spokenSurahAudio
       ) {
+        // Backfill audio URLs for voices added after this surah was cached offline.
+        for (const ayah of parsed.ayahs) {
+          if (!ayah.audioTracks) ayah.audioTracks = {};
+          for (const voice of VOICE_OPTIONS) {
+            if (voice.kind === 'surah') continue;
+            if (!ayah.audioTracks[voice.id]) {
+              ayah.audioTracks[voice.id] = buildVerseAudioUrl(
+                voice,
+                surahNumber,
+                ayah.numberInSurah,
+                ayah.number
+              );
+            }
+          }
+        }
         return parsed;
       }
     }
